@@ -2470,11 +2470,12 @@ tipImgBoot();
  document.addEventListener("touchmove",e=>{if(!was)return;const t=e.target;if(t&&t.parentNode===document.body&&t.nodeType===1)e.preventDefault()},{passive:false})})();
 /* z51: Storage page (⋮ menu) */
 function rqFmt(b){b=+b||0;return b<1024?b+" B":b<1048576?(b/1024).toFixed(b<10240?1:0)+" KB":(b/1048576).toFixed(b<10485760?1:0)+" MB"}
-async function rqStorScan(){const o={small:{},big:{},est:null,caches:{}};
+async function rqStorScan(){const o={small:{},big:{},est:null,caches:{},cnt:{},dbs:[]};
  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),n=k.length+(localStorage.getItem(k)||"").length,g=k.indexOf("roboquest_v1")===0?"proj":/^rq_apics_/.test(k)?"apic":/^rq_tipimg_/.test(k)?"tip":"other";o.small[g]=(o.small[g]||0)+n}}catch(e){}
  try{const db=await openDB();await new Promise(res=>{const q=db.transaction("files").objectStore("files").openCursor();q.onsuccess=()=>{const c=q.result;if(!c){res();return}const k=String(c.key),v=c.value,n=v&&v.size!=null?v.size:(typeof v==="string"?v.length:0),g=/^tipimg:/.test(k)?"tip":/^state:/.test(k)?"copy":"lesson";o.big[g]=(o.big[g]||0)+n;c.continue()};q.onerror=()=>res()})}catch(e){}
  try{o.est=await navigator.storage.estimate()}catch(e){}
- try{for(const nm of await caches.keys()){const c=await caches.open(nm);let t=0;for(const r of await c.keys()){const m=await c.match(r);const cl=m&&m.headers.get("content-length");t+=cl?+cl:0}o.caches[nm]=t}}catch(e){}
+ try{for(const nm of await caches.keys()){const c=await caches.open(nm);let t=0;for(const r of await c.keys()){const m=await c.match(r);const cl=m&&m.headers.get("content-length");t+=cl?+cl:0;o.cnt[nm]=(o.cnt[nm]||0)+1}o.caches[nm]=t;o.cnt[nm]=o.cnt[nm]||0}}catch(e){}
+ try{o.dbs=(await indexedDB.databases()).map(x=>x.name)}catch(e){}
  return o}
 async function rqStorage(){let d=document.getElementById("rqstor");if(!d){d=document.createElement("div");d.id="rqstor";d.style.cssText="position:fixed;inset:0;z-index:9500;background:#0f172a;color:#fff;overflow:auto;padding:16px 16px 40px;font:16px system-ui,sans-serif";document.body.appendChild(d)}
  d.innerHTML='<p style="margin-top:60px;text-align:center">Checking your storage…</p>';const o=await rqStorScan();if(!document.getElementById("rqstor"))return;let tch=true;try{tch=skTeacher()}catch(e){}
@@ -2482,6 +2483,8 @@ async function rqStorage(){let d=document.getElementById("rqstor");if(!d){d=docu
  const media=o.caches["roboquest-media"]||0,files=Object.keys(o.caches).filter(k=>k!=="roboquest-media").reduce((a,k)=>a+o.caches[k],0);
  const row=(n,v,note,btn)=>`<div style="background:#1e293b;border-radius:12px;padding:10px 12px;margin:6px 0"><div style="display:flex;justify-content:space-between;gap:8px"><b>${n}</b><b>${rqFmt(v)}</b></div><div style="opacity:.75;font-size:14px;margin:2px 0">${note}</div>${btn||""}</div>`;
  const bt=(t,f)=>`<button onclick="${f}" style="margin-top:6px;padding:9px 12px;border-radius:10px;border:1px solid #84cc16;background:transparent;color:#bef264;font-weight:700;font-size:15px">${t}</button>`;
+ const U=o.est?o.est.usage:0,dC=det.caches||0,dS=det.serviceWorkerRegistrations||0,seen=dC+idb+dS;
+ const diag=`<h3 style="margin:18px 0 2px">🔧 For the teacher: where Chrome says the space is</h3>${row("Saved files (all caches)",dC,"Chrome's own number for saved web files.")}${row("Saved data (all databases)",idb,"Chrome's own number for databases.")}${row("App background helper",dS,"The part that lets the app work offline.")}${row("Not explained",Math.max(0,U-seen),"Total minus the three above.")}<div style="background:#1e293b;border-radius:12px;padding:10px 12px;margin:6px 0;font-size:13px;opacity:.85;word-break:break-all"><b>Caches:</b> ${Object.keys(o.caches).map(k=>k+" ("+o.cnt[k]+" files, "+rqFmt(o.caches[k])+")").join("; ")||"none"}<br><b>Databases:</b> ${o.dbs.join(", ")||"none"}</div>`;
  const pct=Math.min(100,Math.round(sm/50000));const tot=o.est?`${rqFmt(o.est.usage)} of ${rqFmt(o.est.quota)} (${rqStorTxt()})`:"unknown";
  d.innerHTML=`<button onclick="document.getElementById('rqstor').remove()" style="padding:10px 14px;border-radius:10px;border:1px solid #64748b;background:none;color:#fff;font-size:16px">← Back</button><h2 style="margin:10px 0 4px">💾 Storage</h2><p style="opacity:.85;margin:0 0 8px">Everything RoboQuest keeps on this phone: ${tot}.</p>
  <h3 style="margin:14px 0 2px">📦 Small box <span style="font-weight:400;opacity:.8;font-size:14px">(about 5 MB, ${pct}% full)</span></h3><div style="height:10px;border-radius:6px;background:#334155;overflow:hidden"><div style="height:100%;width:${pct}%;background:${pct>=85?"#f59e0b":"#84cc16"}"></div></div>
@@ -2492,7 +2495,7 @@ async function rqStorage(){let d=document.getElementById("rqstor");if(!d){d=docu
  ${row("Safety copy of projects and progress",B.copy||0,"A second copy, so saving never fails.")}${row("Lesson pictures and videos",B.lesson||0,"Added by the teacher into lessons. Not cleared here.")}${tch?row("Tip pictures",B.tip||0,"Pictures you chose for tips, kept before upload.",bt("🧹 Free up space (only ones already on GitHub)","rqStorDo('tip')")):(B.tip?row("Tip pictures",B.tip,"Pictures for tips."):"")}${row("Online data kept for offline use",other,"Lessons and assignments saved for when there is no internet.")}
  <h3 style="margin:18px 0 2px">🌐 Offline copy of the app</h3>
  ${row("Saved pictures and opening video",media,"Downloaded again when you are online. You need internet the next time you open the app.",(media?bt("Clear","rqStorDo('media')"):""))}${row("App files",files,"What lets the app open without internet.")}
- <p id="tzmsg" style="margin:12px 0;color:#bef264"></p><p style="opacity:.6;font-size:13px">Sizes are close estimates from Chrome. Clearing the data of this site in Chrome settings erases everything, including your projects.</p>`}
+ ${tch?diag:""}<p id="tzmsg" style="margin:12px 0;color:#bef264"></p><p style="opacity:.6;font-size:13px">Sizes are close estimates from Chrome. Clearing the data of this site in Chrome settings erases everything, including your projects.</p>`}
 async function rqStorDo(k){const ok=()=>rqStorage();
  try{if(k==="apic"){Object.keys(localStorage).filter(x=>/^rq_apics_/.test(x)).forEach(x=>localStorage.removeItem(x));await ok()}
  else if(k==="media"){if(!confirm("Clear the saved pictures and opening video? They download again when you are online."))return;await caches.delete("roboquest-media");await ok()}
