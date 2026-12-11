@@ -2617,6 +2617,6 @@ function rqDuty(els,mcs,sim){const D={};mcs.forEach(m=>{const rt=(sim.mcRT&&sim.
  return{l:e=>{if(!has)return 1;const seen={},st=[e.a];let best=null;while(st.length){const x=st.pop();if(seen[x])continue;seen[x]=1;if(D[x]!==undefined)best=best===null?D[x]:Math.max(best,D[x]);rs.forEach(q=>{if(q.a===x)st.push(q.b);else if(q.b===x)st.push(q.a)})}return best===null?1:best},
  m:e=>{if(!has)return 1;let best=null;md.forEach(q=>{if(q.oa===e.a||q.ob===e.a||q.oa===e.b||q.ob===e.b){const d=Math.max(D[q.i1]===undefined?0:D[q.i1],D[q.i2]===undefined?0:D[q.i2]);if(d>0)best=best===null?d:Math.max(best,d)}});return best===null?1:best}}}
 </script>
-<script src="icons.js?v=47"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="firebase-config.js?v=37"></script><script src="cloud.js?v=71">
+<script src="icons.js?v=47"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="firebase-config.js?v=37"></script><script src="cloud.js?v=72">
 </script></body>
 </html>
