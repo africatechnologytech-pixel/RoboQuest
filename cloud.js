@@ -1,11 +1,12 @@
 (function(){
 const C=window.RQ_FIREBASE;if(!C||!C.apiKey||/^PASTE/.test(C.apiKey))return;
-const ov=document.createElement("div");ov.style.cssText="position:fixed;inset:0;z-index:9990;background:#0f172a;color:#fff;overflow:auto;padding:22px;font-size:16px";document.body.appendChild(ov);
+const ov=document.createElement("div");ov.style.cssText="position:fixed;inset:0;z-index:9990;background:#0f172a;color:#fff;overflow:auto;padding:22px;font-size:16px";ov.id="rqov";document.body.appendChild(ov);
+const SHS=[],ttl=h=>{const m=/<h2[^>]*>([\s\S]*?)<\/h2>/.exec(h);return m?m[1].replace(/<[^>]*>/g,"").trim():""};
 const e=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])),$=id=>document.getElementById(id);
 const IN2='autocapitalize="none" autocorrect="off" spellcheck="false" style="width:100%;padding:14px;margin:6px 0;border-radius:10px;border:0;font-size:16px;box-sizing:border-box"',IN='style="width:100%;padding:14px;margin:6px 0;border-radius:10px;border:0;font-size:16px;box-sizing:border-box"',BT='style="width:100%;padding:14px;margin:6px 0;border-radius:10px;border:0;font-size:16px;font-weight:700;background:#84cc16;color:#1a2e05"',GH='style="width:100%;padding:14px;margin:6px 0;border-radius:10px;border:1px solid #64748b;font-size:16px;background:transparent;color:#fff"';
 const EYE='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>',EYEOFF='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg>';
 const IN3='style="width:100%;padding:14px;padding-right:50px;margin:6px 0;border-radius:10px;border:0;font-size:16px;box-sizing:border-box"',PW=(id,ph)=>`<div style="position:relative"><input id="${id}" type="password" placeholder="${ph}" ${IN3}><button type="button" onclick="rqEye(this)" aria-label="Show password" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;background:none;padding:0;display:flex;align-items:center;justify-content:center">${EYE}</button></div>`;
-const show=h=>{ov.style.display="block";ov.innerHTML=`<div style="max-width:420px;margin:30px auto">${h}</div>`},hide=()=>{ov.style.display="none"},msg=t=>{const m=$("rqm");if(m)m.textContent=t};
+const show=h=>{ov.style.display="block";const html=`<div style="max-width:420px;margin:30px auto">${h}</div>`;ov.innerHTML=html;const t=ttl(h);if(t){const tp=SHS[SHS.length-1];if(tp&&tp.t===t)tp.h=html;else SHS.push({t,h:html});if(SHS.length>12)SHS.shift()}},hide=()=>{ov.style.display="none";SHS.length=0},msg=t=>{const m=$("rqm");if(m)m.textContent=t};
 const LOAD='<p style="text-align:center;margin-top:35vh;opacity:.8;font-size:20px">Loading…</p>';show(LOAD);
 if(!window.firebase){if(localStorage.rq_ok){rqBind(localStorage.rq_ok);hide();return}show(`<h2>🤖 RoboQuest</h2><p>Please connect to the internet to log in.</p><button ${BT} onclick="location.reload()">Try again</button>`);return}
 firebase.initializeApp(C);const auth=firebase.auth(),db=firebase.firestore(),U=id=>db.collection("users").doc(id);
@@ -217,7 +218,8 @@ window.rqUnlocks=()=>{show("<h2>Loading…</h2>");db.collection("content").get()
  show(`<h2>Unlocked for ${e(VIEW.name)}</h2>${rows.join("")||"<p>Nothing is published yet. Use Publish and unlock first.</p>"}<button ${BT} onclick="rqBackToView()">Done</button>`)}).catch(()=>show(`<h2>Could not load</h2><button ${BT} onclick="rqBackToView()">Back</button>`))};
 window.rqTog=(id,on)=>db.collection("content").doc(id).update({to:on?firebase.firestore.FieldValue.arrayUnion(VIEW.id):firebase.firestore.FieldValue.arrayRemove(VIEW.id),updated:Date.now()}).then(()=>{if(!on)rqPurge([VIEW.id])}).catch(()=>alert("Could not change this."));
 window.rqBackToView=()=>{hide();progress()};
-window.rqBackOv=()=>{if(RV){if(RV.id)rqRvEnd(false);else rqLookEnd();return true}if(ov&&ov.style.display==="block"&&prof&&me){hide();return true}return false};
+window.rqBackOv=()=>{if(RV){if(RV.id)rqRvEnd(false);else rqLookEnd();return true}if(ov&&ov.style.display==="block"&&prof&&me){if(SHS.length>1){SHS.pop();ov.innerHTML=SHS[SHS.length-1].h;return true}hide();return true}return false};
+window.rqBackEnd=()=>{if(VIEW){rqBackView();return true}return false};
 /* ---- Assignments, sending projects, and marking (1 to 10) ---- */
 let ASG=[],SUBS={},SC=0,RV=null,ASGSTU=[];
 const PT={e:"⚡ Electronics",m:"⚙️ Mechanical",x:"🤖 Mechatronics"};
