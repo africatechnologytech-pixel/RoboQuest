@@ -1213,7 +1213,7 @@ function mvSet(m){MV=m;drawM()}
 function caseMount(){const H=sim.host;if(!H||!H.mounted)return;mapSnap();H.caseOn=!H.caseOn;MV="both";save();drawM()}
 function mountSet(v){mapSnap();sim.host.mounted=v;if(!v){sim.host.caseOn=false;if(MV==="case")MV="both"}save();drawM();setTimeout(()=>{try{if(sim&&sim.host&&MAPON)drawM()}catch(e){}},0)}
 function mapRot(){mapSnap();const m=sim.host.map.find(z=>z.id===sim.psel);if(!m)return;{const ce=sim.host.e.parts.find(q=>q.id===m.id);if(ce&&ce.t==="dcm")m.mf=((m.mf||0)+1)%5;else m.rot=((m.rot||0)+1)%4}save();drawM()}
-const RQSZ={led:3,btn:2,sw:3,bz:3,us:1.5,scr:1.5,snd:1.5,ldr:3,tmp:3};
+const RQSZ={led:3,btn:1.5,sw:1.5,bz:3,us:1.5,scr:1.5,snd:1.5,ldr:3,tmp:3,ir:1.5};
 function pieceSVG(m,e,c,on,burnt,sel){const K=RQSZ[e.t]||1,x=m.x,y=m.y,rt=`rotate(${(m.rot||0)*90} ${x} ${y})`,hit=`<circle cx="${x}" cy="${y}" r="${(e.t==="btn"||e.t==="sw"?38:22)*K}" fill="transparent"/>`,ring=sel?`<circle cx="${x}" cy="${y}" r="${17*K}" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-dasharray="4 3" pointer-events="none"/>`:"";let back="",f="";
  if(e.t==="led")f=(on?`<circle cx="${x}" cy="${y}" r="17" fill="${c}" opacity=".3" pointer-events="none"/>`:"")+`<g pointer-events="none" fill-opacity="${on?1:.55}" transform="${rt}"><line x1="${x-3}" y1="${y+6}" x2="${x-3}" y2="${y+14}" stroke="#64748b" stroke-width="2"/><line x1="${x+3}" y1="${y+6}" x2="${x+3}" y2="${y+14}" stroke="#64748b" stroke-width="2"/><rect x="${x-9}" y="${y+3}" width="18" height="3.5" rx="1.5" fill="${burnt?"#6b7280":c}" stroke="#334155" stroke-width="1.5"/><path d="M${x-6} ${y+3} L${x-6} ${y-3} A6 6 0 0 1 ${x+6} ${y-3} L${x+6} ${y+3} Z" fill="${burnt?"#6b7280":c}" stroke="#334155" stroke-width="1.5"/></g>`;
  else if(e.t==="btn")f=`<g pointer-events="none" transform="${rt}"><rect x="${x-10}" y="${y-10}" width="20" height="20" rx="4" fill="#64748b" stroke="#334155" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="5.5" fill="${e.on?"#22c55e":"#ef4444"}" stroke="#7f1d1d"/></g>`;
@@ -2218,8 +2218,9 @@ function caseApplyZoom(){const sv=el("sv");if(!sv||sv.classList.contains("bsv"))
 const PZ=new Map();let PINCH=null;
 function pzOn(e){const sv=el("sv");return sv&&!sv.classList.contains("bsv")&&sim&&sim.p&&e.target&&e.target.closest&&e.target.closest("#sscr")}
 function pzMid(){const[a,b]=[...PZ.values()];return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)||1}}
-document.addEventListener("pointerdown",e=>{if(!pzOn(e))return;PZ.set(e.pointerId,{x:e.clientX,y:e.clientY});if(PZ.size===2){const m=pzMid(),r=el("sv").getBoundingClientRect();PINCH={d0:m.d,z0:sim.zs===undefined?1:sim.zs,fx:(m.x-r.left)/r.width,fy:(m.y-r.top)/r.height};try{if(sim.drag){if(sim.p.type==="m")mEnd();else endDrag()}}catch(x){}sim.cdrag=null;sim.cstroke=null;e.stopPropagation();e.preventDefault()}else if(PZ.size>2){e.stopPropagation()}},true);
-document.addEventListener("pointermove",e=>{if(!PZ.has(e.pointerId))return;PZ.set(e.pointerId,{x:e.clientX,y:e.clientY});if(PINCH&&PZ.size>=2){const m=pzMid();zoomSet(PINCH.z0*(m.d/PINCH.d0));const sv=el("sv"),sc=el("sscr");if(sv){const r=sv.getBoundingClientRect();if(sc)sc.scrollLeft+=(r.left+PINCH.fx*r.width)-m.x;window.scrollBy(0,(r.top+PINCH.fy*r.height)-m.y)}e.stopPropagation();e.preventDefault()}},true);
+let RQTC=0;["touchstart","touchend","touchcancel"].forEach(n=>document.addEventListener(n,e=>{RQTC=e.touches?e.touches.length:0},{capture:true,passive:true}));
+document.addEventListener("pointerdown",e=>{if(!pzOn(e))return;{const _n=performance.now();if(e.pointerType==="touch"){PZ.forEach((v,k)=>{if(k!==e.pointerId&&(_n-(v.t||0)>6000||RQTC===0))PZ.delete(k)});if(PZ.size<1)PINCH=null}}PZ.set(e.pointerId,{x:e.clientX,y:e.clientY,t:performance.now()});if(PZ.size===2){const m=pzMid(),r=el("sv").getBoundingClientRect();PINCH={d0:m.d,z0:sim.zs===undefined?1:sim.zs,fx:(m.x-r.left)/r.width,fy:(m.y-r.top)/r.height};try{if(sim.drag){if(sim.p.type==="m")mEnd();else endDrag()}}catch(x){}sim.cdrag=null;sim.cstroke=null;e.stopPropagation();e.preventDefault()}else if(PZ.size>2){e.stopPropagation()}},true);
+document.addEventListener("pointermove",e=>{if(!PZ.has(e.pointerId))return;PZ.set(e.pointerId,{x:e.clientX,y:e.clientY,t:performance.now()});if(PINCH&&PZ.size>=2){const m=pzMid();zoomSet(PINCH.z0*(m.d/PINCH.d0));const sv=el("sv"),sc=el("sscr");if(sv){const r=sv.getBoundingClientRect();if(sc)sc.scrollLeft+=(r.left+PINCH.fx*r.width)-m.x;window.scrollBy(0,(r.top+PINCH.fy*r.height)-m.y)}e.stopPropagation();e.preventDefault()}},true);
 const pzEnd=e=>{if(!PZ.has(e.pointerId))return;PZ.delete(e.pointerId);if(PZ.size<2){if(PINCH){e.stopPropagation()}PINCH=null}};
 document.addEventListener("pointerup",pzEnd,true);document.addEventListener("pointercancel",pzEnd,true);
 {const pzT=e=>{if(e.touches&&e.touches.length>=2&&e.target&&e.target.closest&&e.target.closest("#sscr")&&el("sv")&&e.cancelable)e.preventDefault()};document.addEventListener("touchstart",pzT,{passive:false,capture:true});document.addEventListener("touchmove",pzT,{passive:false,capture:true})}
@@ -2714,6 +2715,13 @@ function rqDuty(els,mcs,sim){const D={};mcs.forEach(m=>{const rt=(sim.mcRT&&sim.
  const has=Object.keys(D).length,rs=els.filter(q=>q.t==="r"),md=els.filter(q=>q.t==="md");
  return{l:e=>{if(!has)return 1;const seen={},st=[e.a];let best=null;while(st.length){const x=st.pop();if(seen[x])continue;seen[x]=1;if(D[x]!==undefined)best=best===null?D[x]:Math.max(best,D[x]);rs.forEach(q=>{if(q.a===x)st.push(q.b);else if(q.b===x)st.push(q.a)})}return best===null?1:best},
  m:e=>{if(!has)return 1;let best=null;md.forEach(q=>{if(q.oa===e.a||q.ob===e.a||q.oa===e.b||q.ob===e.b){const d=Math.max(D[q.i1]===undefined?0:D[q.i1],D[q.i2]===undefined?0:D[q.i2]);if(d>0)best=best===null?d:Math.max(best,d)}});return best===null?1:best}}}
+
+/* z73: a tap on a part must not unjoin it; a lost touch must not leave a half-finished drag */
+{const _md=mDown,_mm=mMove,_mu=mUp;
+ mDown=function(e){try{sim.dgDown={x:e.clientX,y:e.clientY};sim.k0=null;if(MAPON&&sim.host&&!sim.run&&sim.host.map){const k={};sim.host.map.forEach(m=>{k[m.id]={fid:m.fid,sid:m.sid,dx:m.dx,dy:m.dy,x:m.x,y:m.y}});sim.k0=k}}catch(x){}return _md(e)};
+ mMove=function(e){const d=sim.dg;if(d&&d.pid===e.pointerId&&!d.mv&&sim.dgDown&&d.id!=="box"&&d.id!=="box2"){if(Math.hypot(e.clientX-sim.dgDown.x,e.clientY-sim.dgDown.y)<8)return;d.mv=true}return _mm(e)};
+ mUp=function(e){const d=sim.dg,tap=!!(d&&d.pid===e.pointerId&&!d.mv&&d.id!=="box"&&d.id!=="box2"&&sim.k0&&sim.k0[d.id]);const r=_mu(e);if(tap){try{const m=sim.host.map.find(z=>z.id===d.id),k=sim.k0[d.id];if(m&&k&&!m.fid&&k.fid){m.fid=k.fid;m.dx=k.dx;m.dy=k.dy;m.x=k.x;m.y=k.y;if(!m.sid&&k.sid)m.sid=k.sid;save();drawM()}}catch(x){}}return r};
+ document.addEventListener("pointercancel",e=>{try{if(sim&&sim.dg&&sim.dg.pid===e.pointerId)mUp(e)}catch(x){}},true)}
 </script>
 <script>
 /* z72: every plain white alert becomes the dark blue message card */
