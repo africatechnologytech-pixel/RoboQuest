@@ -2728,10 +2728,10 @@ function rqDuty(els,mcs,sim){const D={};mcs.forEach(m=>{const rt=(sim.mcRT&&sim.
 </script>
 <script>
 /* z72: every plain white alert becomes the dark blue message card */
-window.alert=function(m){try{const old=document.getElementById("rqalert");if(old)old.remove();let t=String(m==null?"":m).trim(),ti="Please check",hd=t.split("\n")[0];const lines=t.split("\n");if(lines.length>1&&hd.length<=70){ti=hd;t=lines.slice(1).join("\n").trim()}
+window.alert=function(m){try{const old=document.getElementById("rqalert");if(old)old.remove();let t=String(m==null?"":m).trim(),ti="",hd=t.split("\n")[0];const lines=t.split("\n");if(lines.length>1&&hd.length<=70){ti=hd;t=lines.slice(1).join("\n").trim()}
 const esc2=x=>x.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"),o=document.createElement("div");o.id="rqalert";o.style.cssText="position:fixed;left:0;top:0;right:0;bottom:0;z-index:99999;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px";
 const body=esc2(t).replace(/\n/g,"<br>"),hasEmoji=/^[\u2600-\u27BF\u{1F300}-\u{1FAFF}]/u.test(ti);
-o.innerHTML='<div style="max-width:420px;max-height:90vh;overflow:auto;background:#12284a;color:#fff;border:2px solid #ef4444;border-radius:16px;padding:18px;text-align:center"><h3 style="margin:0 0 8px">'+(hasEmoji?"":"⚠️ ")+esc2(ti)+'</h3>'+(body?'<p style="margin:0 0 12px;line-height:1.4;text-align:left">'+body+'</p>':"")+'<button class="primary" onclick="document.getElementById(\'rqalert\').remove()">OK</button></div>';document.body.appendChild(o)}catch(e){}};
+o.innerHTML='<div style="max-width:420px;max-height:90vh;overflow:auto;background:#12284a;color:#fff;border:2px solid #ef4444;border-radius:16px;padding:18px;text-align:center">'+(ti?'<h3 style="margin:0 0 8px">'+esc2(ti)+'</h3>':"")+(body?'<p style="margin:0 0 14px;line-height:1.4;text-align:'+(ti?"left":"center")+';font-size:17px">'+body+'</p>':"")+'<button class="primary" onclick="document.getElementById(\'rqalert\').remove()">OK</button></div>';document.body.appendChild(o)}catch(e){}};
 </script>
 <script src="icons.js?v=47"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="firebase-config.js?v=37"></script><script src="cloud.js?v=78">
 </script></body>
