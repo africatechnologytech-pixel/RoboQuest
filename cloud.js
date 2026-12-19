@@ -185,6 +185,10 @@ async function applyContent(){const pf=(await U(me.uid).get()).data()||{};let C=
  const pull=async inc=>{for(const q of QS){(await(inc?q.where("updated",">",since):q).get()).forEach(d=>fresh[d.id]=d.data())}};
  try{await pull(!!C)}catch(x){if(!C)throw x;for(const k in fresh)delete fresh[k];C=null;docs={};since=0;await pull(false)}
  for(const id in fresh){docs[id]=fresh[id];since=Math.max(since,+fresh[id].updated||0,+fresh[id].upd||0)}
+ try{const K="rq_newB_"+me.uid,ud=d=>+d.updated||+d.upd||0,mx=Math.max(0,...Object.keys(docs).map(i=>ud(docs[i])));let B=localStorage[K];B=(B==null||B==="")?(C?(+C.since||0):mx):+B;const nm=state.rqNew&&typeof state.rqNew==="object"?state.rqNew:{};
+  for(const id in fresh){const d=fresh[id];if(ud(d)>B){if(d.kind==="lesson")nm[id]=d.w;else if(d.kind==="quizq"||d.kind==="quiz")nm["q:"+d.w]=d.w}}
+  for(const k in nm){if(k.indexOf("q:")!==0&&!docs[k])delete nm[k]}
+  state.rqNew=nm;localStorage[K]=Math.max(B,mx)}catch(x){}
  const old={};["e","m"].forEach(w=>{const C=state[ckey(w)]||{};Object.keys(C).forEach(c=>(C[c]||[]).forEach(x=>{if(x.pid)old[x.pid]=x.done}))});
  ["e","m"].forEach(w=>{const C={};WORLD[w].cats.forEach(c=>C[c]=[]);state[ckey(w)]=C;state[qkey(w)]=[]});const prevA=(state.arenas||[]).filter(a=>a&&a.id);state.arenas=[];state.tskins=[];state.tipEd={};const QQ={},OV=[];
  for(const id in docs){const d=docs[id];if(d.kind==="ranks"){rqApplyRanks(d);continue}const x=JSON.parse(d.data||"null");if(!x)continue;
