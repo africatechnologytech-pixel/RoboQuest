@@ -10,7 +10,23 @@ const show=h=>{ov.style.display="block";const html=`<div style="max-width:420px;
 const LOAD='<p style="text-align:center;margin-top:35vh;opacity:.8;font-size:20px">Loading…</p>';show(LOAD);
 if(!window.firebase){if(localStorage.rq_ok){rqBind(localStorage.rq_ok);hide();return}show(`<h2>🤖 RoboQuest</h2><p>Please connect to the internet to log in.</p><button ${BT} onclick="location.reload()">Try again</button>`);return}
 firebase.initializeApp(C);const auth=firebase.auth(),db=firebase.firestore(),U=id=>db.collection("users").doc(id);
-let me=null,prof=null,tm=null,signing=false;const FAST=!!(localStorage.rq_ok&&localStorage.rq_role);let KNOWN=false;
+let me=null,prof=null,tm=null,signing=false;
+/* z85: a student's work is cut into pieces (each well under Firebase's 1 MB limit per place) when it is big */
+const SD=()=>db.collection("subdata"),RQPC=300000,RQPID=(u,i)=>"stp_"+u+"_"+i,rqH=s=>{let x=5381;for(let i=0;i<s.length;i++)x=((x<<5)+x+s.charCodeAt(i))|0;return (x>>>0).toString(36)+"."+s.length.toString(36)};
+let rqNoPush=false,rqPcOld=0,rqPcLast={},rqPcWarn=false;
+function rqCloudLight(o){const c=Object.assign({},o),sz=Object.keys(c).map(k=>[k,(JSON.stringify(c[k])||"").length]).sort((a,b)=>b[1]-a[1]);let tot=(JSON.stringify(c)||"").length;for(const [k,n] of sz){if(tot<=200000||n<30000)break;if(k==="_sv")continue;delete c[k];tot-=n}return c}
+async function rqCloudFull(v,id){const s=(v&&v.state)||"";if(!s)return"";let o;try{o=JSON.parse(s)}catch(x){return s}const pc=o&&o._pc;if(!pc||!pc.n)return s;
+ try{const L=[];for(let i=0;i<pc.n;i++)L.push(SD().doc(RQPID(id,i)).get());const ds=await Promise.all(L);let out="";for(let i=0;i<pc.n;i++){const t=ds[i].exists&&ds[i].data().data,px=(pc.h[i]||"")+"|";if(typeof t!=="string"||t.indexOf(px)!==0)throw 0;out+=t.slice(px.length)}JSON.parse(out);return out}catch(x){return null}}
+async function rqCloudPush(){if(rqNoPush||!me)return;const uid=me.uid,j=JSON.stringify(state);
+ try{
+  if(j.length<=900000){await U(uid).update({state:j,updated:Date.now()});if(rqPcOld>0){const n=rqPcOld;rqPcOld=0;rqPcLast={};for(let i=0;i<n;i++)SD().doc(RQPID(uid,i)).delete().catch(()=>{})}return}
+  const parts=[],hs=[];for(let i=0;i<j.length;i+=RQPC){const p=j.slice(i,i+RQPC);parts.push(p);hs.push(rqH(p))}
+  for(let i=0;i<parts.length;i++){const t=hs[i]+"|"+parts[i];if(rqPcLast[i]===t)continue;await SD().doc(RQPID(uid,i)).set({uid:uid,class:prof.class,data:t});rqPcLast[i]=t}
+  let o=rqCloudLight(JSON.parse(j));o._pc={n:parts.length,h:hs,t:Date.now()};if(JSON.stringify(o).length>900000)o={stars:state.stars,_sv:state._sv,_pc:o._pc};
+  await U(uid).update({state:JSON.stringify(o),updated:Date.now()});
+  const old=rqPcOld;rqPcOld=parts.length;for(let i=parts.length;i<old;i++){SD().doc(RQPID(uid,i)).delete().catch(()=>{});delete rqPcLast[i]}
+ }catch(x){if(j.length>900000&&!rqPcWarn){rqPcWarn=true;alert("Your work could not be saved online. It is safe on this phone. Please tell your teacher.")}}}
+const FAST=!!(localStorage.rq_ok&&localStorage.rq_role);let KNOWN=false;
 function loginScreen(){show(`<h2>🤖 RoboQuest</h2><p>Log in with your parent's email.</p><p style="opacity:.5;font-size:12px;margin:0 0 8px">AFT 2.0</p><input id="rqe" type="email" placeholder="Email" ${IN2}>${PW("rqp","Password")}<button ${BT} onclick="rqLogin()">Log in</button><button ${GH} onclick="rqReset()">Forgot password</button><button ${GH} onclick="rqSignupScreen()">New student? Sign up</button><p id="rqm" style="color:#fca5a5"></p>`)}
 window.rqSignupScreen=()=>show(`<h2>New student</h2><p style="opacity:.5;font-size:12px;margin:0 0 8px">AFT 2.0</p><input id="rqn" placeholder="Student name" ${IN}><input id="rqe" type="email" placeholder="Parent email" ${IN2}>${PW("rqp","Password (6+ letters)")}${PW("rqp2","Confirm password")}<input id="rqc" placeholder="Class code from your teacher" ${IN2}><button ${BT} onclick="rqSignup()">Sign up</button><button ${GH} onclick="rqLoginScreen()">Back</button><p id="rqm" style="color:#fca5a5"></p>`);
 window.rqLoginScreen=loginScreen;window.rqEye=b=>{const on=b.dataset.s!=="1";["rqp","rqp2"].forEach(id=>{const x=$(id);if(x)x.type=on?"text":"password"});document.querySelectorAll("[onclick=\"rqEye(this)\"]").forEach(z=>{z.dataset.s=on?"1":"0";z.innerHTML=on?EYEOFF:EYE})};window.rqOut=()=>{localStorage.removeItem("rq_ok");localStorage.removeItem("rq_role");return auth.signOut().then(()=>location.reload())};
@@ -78,9 +94,10 @@ function route(){rqBind(me.uid);KNOWN=FAST&&localStorage.rq_ok===me.uid;if(local
  menuBtn(prof.role==="teacher");if(prof.role==="teacher"){localStorage.rq_ok=me.uid;localStorage.rq_role="teacher";rqCatInit();if(!KNOWN)teacherPanel();else hide();setTimeout(rqTSync,3500);return}
  if(!prof.approved){show(`<h2>⏳ Waiting</h2><p>Hi ${e(prof.name)}! Your teacher needs to approve your account. Try again later.</p><button ${BT} onclick="location.reload()">Check again</button><button ${GH} onclick="rqOut()">Log out</button>`);return}
  student();setTimeout(rqMarksSync,3500)}).catch(()=>{if(fin)return;fin=true;clearTimeout(tt);if(localStorage.rq_ok===me.uid){goOffline()}else show(`<h2>No connection</h2><p>Connect to the internet and try again.</p><button ${BT} onclick="location.reload()">Try again</button>`)})}
-function student(){localStorage.rq_ok=me.uid;localStorage.rq_role="student";if(localStorage.rq_uid!==me.uid){if(prof.state)localStorage.setItem(KEY,prof.state);else localStorage.removeItem(KEY);localStorage.rq_uid=me.uid;location.reload();return}
+function student(){localStorage.rq_ok=me.uid;localStorage.rq_role="student";if(localStorage.rq_uid!==me.uid){rqCloudFull(prof,me.uid).then(async js=>{if(js===null){rqNoPush=true;alert("Could not load your saved work. Check your internet, close the app and open it again. Nothing was lost.");return}if(js){let k=js;try{const o=JSON.parse(js);o._sv=Date.now();k=JSON.stringify(o);await rqIdbPut("state:"+KEY,k)}catch(x){}try{localStorage.setItem(KEY,k)}catch(x){}}else localStorage.removeItem(KEY);localStorage.rq_uid=me.uid;location.reload()});return}
+ try{rqPcOld=(JSON.parse(prof.state||"{}")._pc||{}).n||0}catch(x){}
  if(!prof.state){state.child=prof.name;save()}
- const _s=save;save=function(){_s();clearTimeout(tm);tm=setTimeout(()=>U(me.uid).update({state:JSON.stringify(state),updated:Date.now()}).catch(()=>{}),2000)};rqHideTeacher();if(Date.now()-(+localStorage.rq_sync||0)<1800000){award=()=>{};state.stars=starsOf(prof);rqLearned();hide();try{if(!KNOWN||rqCurScreen()==="home")home()}catch(x){}return}if(!KNOWN)show(LOAD);Promise.race([applyContent(),new Promise(r=>setTimeout(r,6000))]).catch(()=>{}).then(()=>{hide();try{if(!KNOWN||rqCurScreen()==="home")home()}catch(x){}})}
+ const _s=save;save=function(){_s();clearTimeout(tm);tm=setTimeout(()=>rqCloudPush(),2000)};rqHideTeacher();if(Date.now()-(+localStorage.rq_sync||0)<1800000){award=()=>{};state.stars=starsOf(prof);rqLearned();hide();try{if(!KNOWN||rqCurScreen()==="home")home()}catch(x){}return}if(!KNOWN)show(LOAD);Promise.race([applyContent(),new Promise(r=>setTimeout(r,6000))]).catch(()=>{}).then(()=>{hide();try{if(!KNOWN||rqCurScreen()==="home")home()}catch(x){}})}
 /* my students: pin to the top and move up or down (saved on the teacher account) */
 let RQS=[];
 function rqStuLists(){let sp=[],so=[];try{sp=(prof&&prof.spin)||JSON.parse(localStorage.rq_spin||"[]");so=(prof&&prof.sord)||JSON.parse(localStorage.rq_sord||"[]")}catch(x){}
@@ -213,7 +230,7 @@ let VIEW=null;
 const starsOf=v=>{try{return v.stars?JSON.parse(v.stars):JSON.parse(JSON.stringify(defaults.stars))}catch(x){return JSON.parse(JSON.stringify(defaults.stars))}};
 function banner(){let b=$("rqban");if(!b){b=document.createElement("div");b.id="rqban";b.style.cssText="position:fixed;top:0;left:0;right:0;z-index:9500;background:#1e293b;color:#fff;padding:8px 56px 8px 10px;font-size:14px";document.body.appendChild(b)}
  const st=(state.stars||[]).flat(2).filter(Boolean).length,s=state.stats||{};b.innerHTML=`<b>${e(VIEW.name)}</b> · ${st} stars · ${rqQD(state)[0]}/${rqQD(state)[1]} correct · ${s.wins||0} wins · <i>view only</i><br><button onclick="rqUnlocks()" style="padding:6px 10px;margin:4px 4px 0 0">Unlock courses</button><button onclick="rqBackView()" style="padding:6px 10px;margin-top:4px">Back to students</button>`;if(!$("rqvo")){const st=document.createElement("style");st.id="rqvo";st.textContent="#sv{pointer-events:none!important}.shopwrap,.simbar,#spanel,#bottomnav button[onclick*=openTeacher]{display:none!important}#maptop button:not(#runbtn),#maptop p{display:none!important}";document.head.appendChild(st)}document.body.style.paddingTop="84px"}
-window.rqViewStudent=id=>U(id).get().then(d=>{const v=d.data();let st={};try{st=JSON.parse(v.state||"{}")}catch(x){}
+window.rqViewStudent=id=>U(id).get().then(async d=>{const v=d.data();let st={};const fj=await rqCloudFull(v,id);if(fj===null){alert("Could not load this student's work. Check your internet and try again.");return}try{st=JSON.parse(fj||"{}")}catch(x){}
  const s2=Object.assign(JSON.parse(JSON.stringify(defaults)),st);s2.stars=starsOf(v);rqLearned(v.learned||{},s2);
  if(!VIEW)VIEW={keepState:state,keepSave:save};VIEW.id=id;VIEW.name=v.name;state=s2;relink();
  save=()=>{U(id).update({stars:JSON.stringify(state.stars)}).then(banner).catch(()=>alert("Could not save the stars."))};hide();banner();progress()});
