@@ -29,18 +29,18 @@ function rqHideTeacher(){if(!document.getElementById("rqhide")){const s=document
 function relink(){(state.projects||[]).forEach(uidOf);(state.projects||[]).forEach(linkX)}
 function rqBind(uid){const nk="roboquest_v1_"+uid;if(KEY===nk)return;
  if(localStorage.getItem(nk)===null){const old=localStorage.getItem("roboquest_v1");if(old!==null&&!localStorage.rq_claimed){localStorage.setItem(nk,old);localStorage.rq_claimed=uid}}
- KEY=nk;state=load();relink();try{home()}catch(x){}}
+ KEY=nk;state=load();relink();try{rqIdbMerge()}catch(x){}try{home()}catch(x){}}
 const b2d=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.onerror=()=>r(null);f.readAsDataURL(b)});
 window.rqBackup=async()=>{try{const d=await openDB(),st=d.transaction("files").objectStore("files"),rk=st.getAllKeys(),rv=st.getAll();await new Promise(r=>{st.transaction.oncomplete=r});
  const ks=rk.result,vs=rv.result,files={};let skip=0;for(let i=0;i<ks.length;i++){const b=vs[i];if(b&&b.type&&b.type.indexOf("image/")===0){const u=await b2d(b);if(u)files[ks[i]]=u}else skip++}
- const out=JSON.stringify({app:"roboquest-backup",v:1,state:localStorage.getItem(KEY),files}),a=document.createElement("a");
+ const out=JSON.stringify({app:"roboquest-backup",v:1,state:JSON.stringify(state),files}),a=document.createElement("a");
  a.href=URL.createObjectURL(new Blob([out],{type:"application/json"}));a.download="RoboQuest-backup-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(a);a.click();a.remove();
  alert("Backup saved to your Downloads."+(skip?"\n\nVideos ("+skip+") are not included. Keep the original video files.":""))}catch(x){alert("Could not make the backup.")}};
 window.rqRestore=()=>{const i=document.createElement("input");i.type="file";i.accept=".json,application/json";i.onchange=async()=>{const f=i.files[0];if(!f)return;try{const o=JSON.parse(await f.text());if(o.app!=="roboquest-backup"||!o.state)throw 0;
  if(!confirm("Restore this backup? It replaces the data on this phone for this account."))return;
  const bl=[];for(const k in (o.files||{})){bl.push([k,await (await fetch(o.files[k])).blob()])}
  const d=await openDB();await new Promise(r=>{const t=d.transaction("files","readwrite"),s=t.objectStore("files");bl.forEach(([k,b])=>s.put(b,k));t.oncomplete=r;t.onerror=r});
- localStorage.setItem(KEY,o.state);alert("Restored.");location.reload()}catch(x){alert("This is not a RoboQuest backup file.")}};i.click()};
+ try{const rs=JSON.parse(o.state);rs._sv=Date.now();const js=JSON.stringify(rs);await rqIdbPut("state:"+KEY,js);try{localStorage.setItem(KEY,js)}catch(e){}}catch(e){localStorage.setItem(KEY,o.state)}alert("Restored.");location.reload()}catch(x){alert("This is not a RoboQuest backup file.")}};i.click()};
 /* ---- Inbox: students write to the teacher only ---- */
 const MSG=()=>db.collection("messages");let INB={th:{},names:{},bc:[]};
 const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?"now":m<60?m+" min":m<1440?Math.round(m/60)+" h":Math.round(m/1440)+" d"};
@@ -80,7 +80,7 @@ function route(){rqBind(me.uid);KNOWN=FAST&&localStorage.rq_ok===me.uid;if(local
  student();setTimeout(rqMarksSync,3500)}).catch(()=>{if(fin)return;fin=true;clearTimeout(tt);if(localStorage.rq_ok===me.uid){goOffline()}else show(`<h2>No connection</h2><p>Connect to the internet and try again.</p><button ${BT} onclick="location.reload()">Try again</button>`)})}
 function student(){localStorage.rq_ok=me.uid;localStorage.rq_role="student";if(localStorage.rq_uid!==me.uid){if(prof.state)localStorage.setItem(KEY,prof.state);else localStorage.removeItem(KEY);localStorage.rq_uid=me.uid;location.reload();return}
  if(!prof.state){state.child=prof.name;save()}
- const _s=save;save=function(){_s();clearTimeout(tm);tm=setTimeout(()=>U(me.uid).update({state:localStorage.getItem(KEY),updated:Date.now()}).catch(()=>{}),2000)};rqHideTeacher();if(Date.now()-(+localStorage.rq_sync||0)<1800000){award=()=>{};state.stars=starsOf(prof);rqLearned();hide();try{if(!KNOWN||rqCurScreen()==="home")home()}catch(x){}return}if(!KNOWN)show(LOAD);Promise.race([applyContent(),new Promise(r=>setTimeout(r,6000))]).catch(()=>{}).then(()=>{hide();try{if(!KNOWN||rqCurScreen()==="home")home()}catch(x){}})}
+ const _s=save;save=function(){_s();clearTimeout(tm);tm=setTimeout(()=>U(me.uid).update({state:JSON.stringify(state),updated:Date.now()}).catch(()=>{}),2000)};rqHideTeacher();if(Date.now()-(+localStorage.rq_sync||0)<1800000){award=()=>{};state.stars=starsOf(prof);rqLearned();hide();try{if(!KNOWN||rqCurScreen()==="home")home()}catch(x){}return}if(!KNOWN)show(LOAD);Promise.race([applyContent(),new Promise(r=>setTimeout(r,6000))]).catch(()=>{}).then(()=>{hide();try{if(!KNOWN||rqCurScreen()==="home")home()}catch(x){}})}
 /* my students: pin to the top and move up or down (saved on the teacher account) */
 let RQS=[];
 function rqStuLists(){let sp=[],so=[];try{sp=(prof&&prof.spin)||JSON.parse(localStorage.rq_spin||"[]");so=(prof&&prof.sord)||JSON.parse(localStorage.rq_sord||"[]")}catch(x){}
