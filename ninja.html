@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Robo Sensor Ninja</title>
+<style>
+html,body{margin:0;height:100%;background:#0b1230;color:#fff;font-family:system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+canvas{display:block;width:100vw;height:100vh;height:100dvh}
+button{font:700 17px system-ui;border:0;border-radius:14px;background:#b6ff3b;color:#0b1230;padding:13px 20px;margin:6px;touch-action:manipulation}
+button:disabled{opacity:.35}
+.top{position:fixed;top:8px;right:8px;display:flex}
+.top button{padding:10px 12px;font-size:14px;margin:0 0 0 6px;min-width:64px}
+#ov{position:fixed;inset:0;background:rgba(11,18,48,.95);overflow:auto;display:none;padding:12px;box-sizing:border-box;text-align:center;touch-action:pan-y}
+h1{font-size:28px;margin:6px 0}
+.card{display:flex;gap:10px;text-align:left;border:3px solid #2b3a78;border-radius:16px;padding:10px;margin:8px auto;max-width:520px;background:#121c4a}
+.card.on{border-color:#b6ff3b}
+.card p{margin:4px 0;font-size:15px}.card b{font-size:18px}
+.tag{display:inline-block;background:#8f5bff;border-radius:8px;padding:1px 7px;font-size:12px;font-weight:700;margin-right:5px}
+.zs button{padding:6px 12px;font-size:13px;margin:4px 6px 0 0;background:#2b3a78;color:#fff}
+.zs button.s{background:#b6ff3b;color:#0b1230}
+#go{position:sticky;bottom:10px;width:min(90%,420px)}
+.big{font-size:48px;font-weight:800;margin:10px}
+</style></head><body>
+<canvas id="c"></canvas>
+<div class="top"><button id="pz">Pause</button><button id="mu">Mute</button><button id="ex" style="display:none">Exit</button></div>
+<div id="ov"></div>
+<script>
+/* ===== 1. SETTINGS: change numbers here ===== */
+const S={
+ lives:3, waves:10, waveSeconds:20,
+ missPenaltyPoints:0,            // points lost when a normal part falls (0 = nothing)
+ points:{battery:10,resistor:10,led:10,gear:10,button:10,capacitor:20,servo:25,mcu:30},
+ hotPoints:-15,                  // slicing a hot part gives this many points in total
+ coldBonus:20,                   // slicing a cold part gives its normal points plus this
+ // one number per wave (first = wave 1)
+ batchMin:[2,2,2,2,3,3,3,4,4,4], batchMax:[3,3,4,4,6,6,7,7,8,8],
+ gapSeconds:[2.2,2,1.9,1.8,1.6,1.5,1.4,1.3,1.2,1.1],   // time between launches
+ bombChance:[.17,.17,.18,.18,.2,.22,.24,.26,.28,.3],   // chance each part is a bomb
+ speedMul:[1,1,1.05,1.1,1.15,1.2,1.25,1.3,1.35,1.4],   // launch speed
+ specialFromWave:3, hotColdFromWave:3, hotColdStart:.15, hotColdWave4:.3, hotColdStep:.06, hotColdMax:.6,   // chance a normal part is hot or cold tintStrength:.3,
+ darkFromWave:3, darkChance:.7, darkSeconds:6, darkAlpha:.9,
+ slowSeconds:1.6, slowFactor:.3, sawSpeed:1500,          // slow-motion time, how slow, saw speed
+ nightAlpha:{low:.65,dim:.4,bright:.05},                // darkness left when Night Vision is on
+ irRange:{near:.12,medium:.2,far:.3}, tempBand:.16,     // zone depth (share of screen height)
+ coneWidth:{narrow:.35,medium:.6,wide:.95}, coneDepth:.4, soundCone:.8,
+ pu:{night:{work:6,fill:10},ir:{work:5,fill:10},ultra:{work:5,fill:10},temp:{work:5,fill:10},sound:{work:8,fill:20}},
+ gravity:1.5, partSize:.075, greatSliceCombo:3, shieldUses:2   // shield works for this many bombs
+};
+
+/* ===== 2. SOUND ===== */
+let AC,muted=false;
+function beep(f,d,type){if(muted)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();
+ const o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.value=.12;
+ o.connect(g);g.connect(AC.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.stop(AC.currentTime+d);}catch(e){}}
+
+/* ===== 3. SENSORS (power-ups): each has a name, fill time, working time and activate() ===== */
+const cfg={night:'dim',ir:'medium',ultra:'medium',temp:'hot'};   // starting choices
+const PU=[
+ {id:'night',name:'Night Vision',sensor:'Light sensor',hw:'LDR + microcontroller + bulb',work:S.pu.night.work,fill:S.pu.night.fill,
+  optName:'Brightness',opts:[['low','Low'],['dim','Dim'],['bright','Very bright']],
+  line:'The bulb shines down and lights up the dark arena.',know:'A light sensor (LDR) notices darkness and brightness, so it can switch a lamp on when it gets dark.',
+  icon:'<circle cx="20" cy="20" r="8" fill="#ffd43b"/><path d="M20 3v6M20 31v6M3 20h6M31 20h6M8 8l4 4M28 28l4 4M32 8l-4 4M12 28l-4 4" stroke="#ffd43b" stroke-width="3" stroke-linecap="round"/>',
+  activate(){say('NIGHT VISION ACTIVATED!');}},
+ {id:'ir',name:'Bomb Scanner',sensor:'Infrared sensor',hw:'IR sensor + microcontroller + motor + saw blade',work:S.pu.ir.work,fill:S.pu.ir.fill,
+  optName:'Range',opts:[['near','Near'],['medium','Medium'],['far','Far']],
+  line:'Scans for bombs. The saw blade cuts every bomb it finds.',know:'An infrared sensor notices something close to it, so it can sound an alarm.',
+  icon:'<path d="M6 12h28M6 28h28" stroke="#3dff6b" stroke-width="3" stroke-linecap="round"/><circle cx="20" cy="20" r="5" fill="#ff4d4d"/>',
+  activate(){say('BOMB SCANNER ACTIVATED!');}},
+ {id:'ultra',name:'Assistive Blade',sensor:'Ultrasonic sensor',hw:'Ultrasonic sensor + microcontroller + motor + saw blade',work:S.pu.ultra.work,fill:S.pu.ultra.fill,
+  optName:'Zone width',opts:[['narrow','Narrow'],['medium','Medium'],['wide','Wide']],
+  line:'Parts that enter the blue zone are cut by the saw blade. Bombs are never cut.',know:'An ultrasonic sensor measures how far away something is using sound echoes. You choose the range it watches.',
+  icon:'<path d="M20 6L6 34h28z" fill="#2a7bff" opacity=".85"/>',
+  activate(){say('ULTRASONIC SENSOR ACTIVATED!');}},
+ {id:'temp',name:'Thermal Detection',sensor:'Temperature sensor',hw:'Temperature sensor + microcontroller + motor + saw blade',work:S.pu.temp.work,fill:S.pu.temp.fill,
+  optName:'Detect',opts:[['hot','Hot objects'],['cold','Cold objects']],
+  line:'Scans for hot or cold parts. The saw blade cuts the ones you chose.',know:'A temperature sensor reads how hot or cold something is.',
+  icon:'<rect x="17" y="5" width="6" height="22" rx="3" fill="#fff"/><circle cx="20" cy="30" r="6" fill="#ff4d4d"/>',
+  activate(){say('THERMAL DETECTION ACTIVATED!');}},
+ {id:'sound',hold:true,name:'Bomb Shield',sensor:'Sound sensor',hw:'Sound sensor + microcontroller + servo + arm + shield',work:S.pu.sound.work,fill:S.pu.sound.fill,
+  line:'Stays ready for 2 bombs. When you slice a bomb, the shield comes down over your hearts.',know:'A sound sensor hears a loud bang and can react to it.',
+  icon:'<path d="M20 6L6 34h28z" fill="#aa5aff" opacity=".85"/><circle cx="20" cy="30" r="3" fill="#fff"/>',
+  activate(){say('BOMB SHIELD ACTIVATED!');}}
+];
+const PUm=Object.fromEntries(PU.map(p=>[p.id,p]));
+const on=id=>{const p=PUm[id];return !!p&&p.state==='work';};
+const busy=()=>chosen.some(id=>PUm[id].state==='work'&&!PUm[id].hold);      // only one sensor works at a time
+function startPU(p){p.state='work';p.charge=1;if(p.hold)p.uses=S.shieldUses;p.activate();}
+function endPU(p){p.state='fill';p.charge=0;}
+function usePU(i){const p=PUm[chosen[i]];if(p&&p.state==='ready'&&!busy())startPU(p);}
+
+/* ===== 4. PARTS ===== */
+const NORMAL=['battery','resistor','led','gear','button'];
+const PARTS=[{id:'battery',from:1},{id:'resistor',from:1},{id:'led',from:1},{id:'gear',from:1},{id:'button',from:1},
+ {id:'capacitor',from:3,size:.75,fast:1.2},{id:'servo',from:3},{id:'mcu',from:3}];
+
+/* ===== 5. DRAWING ===== */
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),ov=document.getElementById('ov');
+let W,H,dpr,R,tintK=null;
+function C(h){if(!tintK)return h;const n=parseInt(h.slice(1),16),t=tintK==='hot'?[255,60,40]:[40,110,255],k=S.tintStrength,m=(v,i)=>Math.round(v+(t[i]-v)*k);
+ return 'rgb('+m(n>>16,0)+','+m(n>>8&255,1)+','+m(n&255,2)+')';}
+const rr=(x,y,w,h,r,c)=>{ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=C(c);ctx.fill();};
+const fr=(x,y,w,h,c)=>{ctx.fillStyle=C(c);ctx.fillRect(x,y,w,h);};
+const ci=(x,y,r,c)=>{ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle=C(c);ctx.fill();};
+const ln=(a,b,c,d,col,w)=>{ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap='round';ctx.stroke();};
+const tx=(s,x,y,r)=>{ctx.fillStyle='#fff';ctx.font='bold '+r*.55+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s,x,y);};
+const DRAW={
+ battery(r){rr(-r*.5,-r*.8,r,r*1.6,r*.2,'#35d06b');fr(-r*.2,-r,r*.4,r*.2,'#cfd6e6');tx('+',0,-r*.4,r);tx('−',0,r*.4,r);},
+ resistor(r){ln(-r,0,-r*.6,0,'#cfd6e6',r*.12);ln(r*.6,0,r,0,'#cfd6e6',r*.12);rr(-r*.6,-r*.3,r*1.2,r*.6,r*.3,'#e9c48b');
+  [[-.35,'#e03131'],[-.12,'#7b3fd1'],[.11,'#ff8a1f'],[.34,'#ffd43b']].forEach(s=>fr(r*s[0],-r*.3,r*.1,r*.6,s[1]));},
+ led(r){ln(-r*.25,r*.3,-r*.25,r,'#cfd6e6',r*.12);ln(r*.25,r*.3,r*.25,r*.8,'#cfd6e6',r*.12);ci(0,-r*.2,r*.6,'#ff3d8b');rr(-r*.65,r*.2,r*1.3,r*.2,r*.08,'#ff3d8b');ci(-r*.2,-r*.4,r*.15,'#ffd0e6');},
+ gear(r){ci(0,0,r*.75,'#ffb020');for(let i=0;i<8;i++){ctx.save();ctx.rotate(i*Math.PI/4);fr(-r*.17,-r,r*.34,r*.35,'#ffb020');ctx.restore();}ci(0,0,r*.28,'#0b1230');},
+ button(r){rr(-r*.85,-r*.75,r*1.7,r*1.5,r*.2,'#25b8ff');ci(0,0,r*.45,'#ff4d4d');ci(-r*.12,-r*.12,r*.12,'#ffd0d0');},
+ capacitor(r){ln(-r*.2,r*.5,-r*.2,r,'#cfd6e6',r*.12);ln(r*.2,r*.5,r*.2,r,'#cfd6e6',r*.12);rr(-r*.5,-r*.9,r,r*1.4,r*.15,'#19d3c5');fr(-r*.5,-r*.7,r*.25,r*1.1,'#0e7f78');},
+ servo(r){rr(-r*.85,-r*.45,r*1.5,r*.9,r*.12,'#2a7bff');ln(-r*.2,-r*.45,r*.75,-r*.95,'#fff',r*.2);ci(-r*.2,-r*.45,r*.22,'#fff');},
+ mcu(r){for(let i=0;i<4;i++){fr(-r,-r*.62+i*r*.42,r*.3,r*.2,'#cfd6e6');fr(r*.7,-r*.62+i*r*.42,r*.3,r*.2,'#cfd6e6');}
+  rr(-r*.7,-r*.8,r*1.4,r*1.6,r*.12,'#1d1f2b');ctx.strokeStyle='#6b7aa8';ctx.lineWidth=2;ctx.stroke();ci(-r*.4,-r*.5,r*.1,'#6b7aa8');},
+ bomb(r){ci(0,0,r*.85,'#111');ctx.strokeStyle='#666';ctx.lineWidth=2;ctx.stroke();ci(-r*.3,-r*.3,r*.2,'#555');
+  ln(r*.3,-r*.7,r*.6,-r,'#c9a66b',r*.14);ci(r*.65,-r*1.05,r*.22,'#ffd43b');ci(r*.65,-r*1.05,r*.1,'#ff6a00');}
+};
+function heart(x,y,s,fill){ctx.beginPath();ctx.moveTo(x,y+s*.9);ctx.bezierCurveTo(x-s*1.6,y-s*.2,x-s*.6,y-s*1.1,x,y-s*.35);
+ ctx.bezierCurveTo(x+s*.6,y-s*1.1,x+s*1.6,y-s*.2,x,y+s*.9);ctx.fillStyle=fill?'#ff4d6d':'#2b3a78';ctx.fill();}
+function drawPart(p){ctx.save();ctx.translate(p.x,p.y);
+ if(p.temp){const c=p.temp==='hot'?'255,60,40':'60,150,255',g=ctx.createRadialGradient(0,0,p.r*.5,0,0,p.r*1.7);   // clear red or blue glow
+  g.addColorStop(0,'rgba('+c+',.75)');g.addColorStop(1,'rgba('+c+',0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,p.r*1.7,0,7);ctx.fill();
+  ctx.shadowColor='rgb('+c+')';ctx.shadowBlur=p.r*.8;}
+ ctx.rotate(p.rot);tintK=p.temp;DRAW[p.id](p.r);tintK=null;ctx.restore();}
+function drawHalf(h){ctx.save();ctx.translate(h.x,h.y);ctx.rotate(h.a);ctx.beginPath();
+ if(h.side>0)ctx.rect(-h.r*2,0,h.r*4,h.r*2);else ctx.rect(-h.r*2,-h.r*2,h.r*4,h.r*2);ctx.clip();
+ ctx.rotate(h.rot-h.a);tintK=h.temp;DRAW[h.id](h.r);tintK=null;ctx.restore();}
+let U=1,y0=0,cut={st:'idle',x:0,y:0,list:[],ang:0},plateT=0,shieldShow=0,slowT=0;
+const bar=i=>{const n=chosen.length,w=(W-24-(n-1)*12)/n;return{x:12+i*(w+12),y:H-68,w,h:56};};
+const SC=()=>(chosen.length>1?.75:.9)*U;                       // size of the sensor drawings
+const centerId=()=>chosen.find(k=>on(k)&&!PUm[k].hold)||chosen.find(k=>on(k));
+function unitTarget(id){const s=SC(),B=W-8*U-92*s;                 // the working sensor slides to the middle
+ if(chosen.length===1||centerId()===id)return W/2-46*s;
+ return centerId()?B:(chosen.indexOf(id)===0?B-100*s:B);}   // the other sensor goes to the far right while one is in the middle
+const cxOf=id=>id==='sound'?PUm.sound.px+46*SC():W/2;
+const irH=()=>S.irRange[cfg.ir]*H, tmH=()=>S.tempBand*H, coneW=()=>S.coneWidth[cfg.ultra]*W;
+const sawHome=()=>({x:112*U,y:(chosen.includes('sound')?176:128)*U});
+const CUTTERS=['ir','ultra','temp'];
+/* --- hardware drawings (sensor + microcontroller, saw blade + motor, servo + arm + shield) --- */
+const pins=(x,y,n,s)=>{for(let i=0;i<n;i++)fr(x+i*5*s,y,3*s,4*s,'#e8c24a');};
+const wire=(x1,y1,x2,y2,c,s)=>{ctx.beginPath();ctx.moveTo(x1,y1);ctx.bezierCurveTo(x1+9*s,y1,x2-9*s,y2,x2,y2);ctx.strokeStyle=c;ctx.lineWidth=2*s;ctx.lineCap='round';ctx.stroke();};
+function board(x,y,s,col){rr(x,y+4*s,40*s,34*s,4*s,col);ci(x+4*s,y+8*s,1.8*s,'#0b1230');ci(x+36*s,y+8*s,1.8*s,'#0b1230');
+ pins(x+10*s,y+37*s,5,s);fr(x+4*s,y+30*s,5*s,3*s,'#222');fr(x+11*s,y+30*s,4*s,3*s,'#ddd');ci(x+34*s,y+32*s,1.8*s,'#3dff6b');}
+function unit(id,x,y,s){   // sensor board + microcontroller board + platform
+ if(id==='night'){board(x,y,s,'#1f8f5a');ci(x+20*s,y+19*s,13*s,'#f0a060');ctx.strokeStyle='#8a4b1a';ctx.lineWidth=1.5*s;ctx.beginPath();
+  for(let i=0;i<5;i++){ctx.moveTo(x+11*s,y+(13+i*3)*s);ctx.lineTo(x+29*s,y+(13+i*3)*s);}ctx.stroke();ci(x+15*s,y+14*s,3*s,'rgba(255,255,255,.35)');}
+ else{board(x,y,s,id==='ultra'?'#2a7bff':'#e03a3a');
+  if(id==='ir'){ci(x+20*s,y+16*s,8*s,'#111');ci(x+18*s,y+14*s,2.5*s,'#666');ci(x+8*s,y+19*s,4*s,'#eee');rr(x+27*s,y+24*s,9*s,8*s,1.5*s,'#2a7bff');ln(x+29*s,y+28*s,x+34*s,y+28*s,'#fff',1.5*s);}
+  if(id==='ultra'){[10,30].forEach(a=>{ci(x+a*s,y+20*s,10*s,'#c7ccd6');ci(x+a*s,y+20*s,7*s,'#2b2f3a');ci(x+a*s,y+20*s,3.5*s,'#7a8190');});rr(x+16*s,y+30*s,8*s,4*s,1*s,'#cfd6e6');}
+  if(id==='temp'){rr(x+7*s,y+12*s,13*s,8*s,1.5*s,'#111');rr(x+26*s,y+9*s,5*s,16*s,2.5*s,'#fff');ci(x+28.5*s,y+28*s,4*s,'#ff4d4d');ln(x+28.5*s,y+13*s,x+28.5*s,y+25*s,'#ff4d4d',2*s);}
+  if(id==='sound'){ci(x+16*s,y+19*s,11*s,'#222');ci(x+16*s,y+19*s,8*s,'#9aa0ab');ci(x+16*s,y+19*s,3*s,'#333');rr(x+29*s,y+12*s,8*s,7*s,1*s,'#111');rr(x+29*s,y+22*s,8*s,7*s,1.5*s,'#2a7bff');}}
+ wire(x+40*s,y+14*s,x+52*s,y+12*s,'#ff4d4d',s);wire(x+40*s,y+20*s,x+52*s,y+19*s,'#ffd43b',s);wire(x+40*s,y+26*s,x+52*s,y+26*s,'#222',s);
+ rr(x+52*s,y+2*s,40*s,38*s,5*s,'#1f5fe0');rr(x+62*s,y-3*s,14*s,8*s,1.5*s,'#cfd6e6');
+ for(let i=0;i<5;i++){fr(x+61*s+i*4.8*s,y+8*s,1.8*s,3*s,'#aab');fr(x+61*s+i*4.8*s,y+27*s,1.8*s,3*s,'#aab');}
+ rr(x+60*s,y+11*s,24*s,16*s,3*s,'#14233f');ci(x+64*s,y+15*s,1.5*s,'#6b7aa8');
+ pins(x+54*s,y+8*s,1,s);pins(x+54*s,y+16*s,1,s);pins(x+54*s,y+24*s,1,s);pins(x+87*s,y+8*s,1,s);pins(x+87*s,y+16*s,1,s);pins(x+87*s,y+24*s,1,s);
+ ci(x+57*s,y+35*s,2*s,'#ff4d4d');ci(x+64*s,y+35*s,2*s,'#3dff6b');ci(x+71*s,y+35*s,2*s,'#ffd43b');ci(x+86*s,y+35*s,2.5*s,'#e5e5e5');
+ fr(x-2*s,y+44*s,96*s,4*s,'#cfd6e6');ci(x+3*s,y+46*s,1.5*s,'#555');ci(x+89*s,y+46*s,1.5*s,'#555');
+ if(id==='night'){ctx.beginPath();ctx.moveTo(x+34*s,y+48*s);ctx.lineTo(x+58*s,y+48*s);ctx.lineTo(x+68*s,y+62*s);ctx.lineTo(x+24*s,y+62*s);ctx.fillStyle='#111';ctx.fill();
+  rr(x+40*s,y+48*s,12*s,4*s,1*s,'#555');ci(x+46*s,y+66*s,7*s,on('night')?'#fff6a0':'#8a8a6a');ci(x+44*s,y+64*s,2*s,'rgba(255,255,255,.7)');}}
+function saw(x,y,s,a){   // DC motor + circular saw blade
+ rr(x-66*s,y-15*s,44*s,30*s,6*s,'#2a7bff');for(let i=0;i<4;i++)ln(x-58*s+i*9*s,y-13*s,x-58*s+i*9*s,y+13*s,'#1d5bd6',2*s);
+ rr(x-74*s,y-12*s,9*s,24*s,3*s,'#8a97ad');rr(x-26*s,y-11*s,6*s,22*s,2*s,'#cfd6e6');ci(x-60*s,y-10*s,1.8*s,'#cfd6e6');ci(x-30*s,y+10*s,1.8*s,'#555');
+ ln(x-74*s,y-6*s,x-84*s,y-12*s,'#ff4d4d',2*s);ln(x-74*s,y+6*s,x-84*s,y+12*s,'#222',2*s);ln(x-20*s,y,x,y,'#cfd6e6',3*s);
+ ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.beginPath();for(let i=0;i<24;i++){const r=(i%2?20:25)*s,t=i*Math.PI/12;ctx.lineTo(Math.cos(t)*r,Math.sin(t)*r);}
+ ctx.closePath();ctx.fillStyle='#bfc6d4';ctx.fill();ctx.strokeStyle='#8f98a8';ctx.lineWidth=2*s;ctx.stroke();
+ ctx.beginPath();ctx.arc(0,0,14*s,0,7);ctx.stroke();for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(Math.cos(i*2.09)*9*s,Math.sin(i*2.09)*9*s,2.5*s,0,7);ctx.fillStyle='#6d7a8c';ctx.fill();}ctx.restore();
+ ci(x,y,5*s,'#555');ci(x,y,2*s,'#ddd');}
+function servo(s){const hx=34*s,hy=118*s,px=(90-28*plateT)*s,py=(124-64*plateT)*s;   // servo + arm + shield plate
+ ln(hx,hy,px,py,'#8a97ad',8*s);ln(hx,hy,px,py,'#cfd6e6',4*s);
+ ctx.globalAlpha=.92;rr(px-56*s,py-20*s,112*s,40*s,8*s,'#9fb3c8');ctx.globalAlpha=1;
+ [[-48,-12],[48,-12],[-48,12],[48,12]].forEach(c=>ci(px+c[0]*s,py+c[1]*s,2.5*s,'#6d7f93'));ln(px-50*s,py-17*s,px+50*s,py-17*s,'rgba(255,255,255,.6)',2*s);
+ rr(8*s,hy+24*s,52*s,6*s,2*s,'#1d5bd6');ci(13*s,hy+27*s,1.5*s,'#0b1230');ci(55*s,hy+27*s,1.5*s,'#0b1230');
+ rr(14*s,hy-4*s,40*s,30*s,4*s,'#2a7bff');fr(20*s,hy+12*s,28*s,6*s,'#fff');
+ ln(54*s,hy+14*s,66*s,hy+22*s,'#ff9a3d',2*s);ln(54*s,hy+18*s,66*s,hy+26*s,'#ff4d4d',2*s);ln(54*s,hy+22*s,66*s,hy+30*s,'#5a3a22',2*s);
+ ci(hx,hy,9*s,'#e5e9f0');ci(hx,hy,4*s,'#555');}
+function rig(){chosen.forEach(id=>unit(id,PUm[id].px,100*U,SC()));
+ if(chosen.some(id=>CUTTERS.includes(id))){const c=cut.st==='idle'?sawHome():cut;saw(c.x,c.y,U,cut.ang);}
+ if(chosen.includes('sound'))servo(U);}
+/* --- sensor beams and zones (simple glows, shown only while the sensor works) --- */
+function cone(cx,ay,w,d,rgb){const g=ctx.createLinearGradient(0,ay,0,ay+d);g.addColorStop(0,'rgba('+rgb+',.4)');g.addColorStop(1,'rgba('+rgb+',0)');
+ ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(cx,ay);ctx.lineTo(cx-w/2,ay+d);ctx.lineTo(cx+w/2,ay+d);ctx.fill();}
+function band(rgb,h){ctx.fillStyle='rgba('+rgb+',.2)';ctx.fillRect(0,y0,W,h);ln(0,y0,W,y0,'rgba('+rgb+',.9)',3);ln(0,y0+h,W,y0+h,'rgba('+rgb+',.9)',3);}
+function effects(){chosen.forEach(id=>{if(!on(id))return;const cx=cxOf(id);
+ if(id==='night')cone(cx,165*U,W*.9,H*.5,'255,225,90');
+ if(id==='ir')band('60,255,120',irH());
+ if(id==='ultra')cone(cx,y0,coneW(),S.coneDepth*H,'60,150,255');
+ if(id==='temp')band('255,60,60',tmH());
+ if(id==='sound')cone(cx,y0,W*S.soundCone,S.coneDepth*H,'170,90,255');});}
+function draw(){
+ ctx.fillStyle='#0b1230';ctx.fillRect(0,0,W,H);
+ if(state==='choose')return;
+ parts.forEach(drawPart);halves.forEach(drawHalf);
+ if(darkA>.01){ctx.fillStyle='rgba(4,6,18,'+darkA+')';ctx.fillRect(0,0,W,H);}
+ effects();
+ ctx.shadowColor='#b6ff3b';ctx.shadowBlur=18;
+ for(let i=1;i<trail.length;i++){const a=trail[i-1],b=trail[i],age=(time-b.t)/.2;if(age>=1)continue;
+  ln(a.x,a.y,b.x,b.y,'rgba(230,255,200,'+(1-age)+')',3+9*(1-age));}
+ ctx.shadowBlur=0;
+ pops.forEach(p=>{ctx.globalAlpha=Math.min(1,p.t*2);ctx.fillStyle=p.c;ctx.font='bold 28px sans-serif';ctx.textAlign='center';ctx.fillText(p.s,p.x,p.y-(.9-p.t)*50);});ctx.globalAlpha=1;
+ if(flash>0){ctx.fillStyle='rgba(255,40,40,'+flash+')';ctx.fillRect(0,0,W,H);}
+ ctx.textBaseline='alphabetic';ctx.textAlign='left';ctx.fillStyle='#fff';ctx.font='bold 26px sans-serif';ctx.fillText('Score '+score,14,34);
+ for(let i=0;i<S.lives;i++)heart(26+i*32,62,11,i<lives);
+ ctx.font='bold 16px sans-serif';ctx.fillStyle='#fff';ctx.fillText('Wave '+Math.min(wave,S.waves)+' of '+S.waves,26+S.lives*32,68);
+ rig();
+ chosen.forEach((id,i)=>{const p=PUm[id],b=bar(i),ready=p.state==='ready'&&!busy();
+  ctx.fillStyle='#121c4a';ctx.beginPath();ctx.roundRect(b.x,b.y,b.w,b.h,14);ctx.fill();
+  ctx.save();if(ready){ctx.shadowColor='#b6ff3b';ctx.shadowBlur=14+8*Math.sin(time*8);}
+  ctx.fillStyle=p.state==='work'?'#4dd2ff':'#b6ff3b';ctx.beginPath();ctx.roundRect(b.x,b.y,Math.max(0,b.w*p.charge),b.h,14);ctx.fill();ctx.restore();
+  ctx.textAlign='center';ctx.lineJoin='round';ctx.strokeStyle='#0b1230';ctx.fillStyle='#fff';ctx.lineWidth=4;ctx.font='bold 16px sans-serif';ctx.strokeText(p.name,b.x+b.w/2,b.y+23);ctx.fillText(p.name,b.x+b.w/2,b.y+23);
+  const st=p.state==='ready'?(busy()?'Wait...':'Tap to use'):p.state==='work'?(p.hold?'Ready: '+p.uses+' left':'Working'):'Filling...';ctx.font='bold 13px sans-serif';ctx.strokeText(st,b.x+b.w/2,b.y+43);ctx.fillText(st,b.x+b.w/2,b.y+43);});
+ if(banner){const fs=Math.min(44,W*.92/(banner.s.length*.62));ctx.globalAlpha=Math.min(1,banner.t/.4);ctx.fillStyle='#fff';ctx.font='bold '+fs+'px sans-serif';ctx.textAlign='center';ctx.shadowColor='#000';ctx.shadowBlur=8;ctx.fillText(banner.s,W/2,H*.32);ctx.shadowBlur=0;ctx.globalAlpha=1;}
+}
+
+/* ===== 6. GAME RULES ===== */
+let state='choose',chosen=[],score=0,best=0,lives=3,wave=1,waveT=0,launchT=0,time=0,dark=0,darkAt=-1,darkA=0,flash=0,combo=0,sl=false;
+let parts=[],halves=[],pops=[],trail=[],pending=[],banner=null,stats={};
+const rand=(a,b)=>a+Math.random()*(b-a);
+const say=(s,d)=>{banner={s,t:d||1.4};};
+function size(){dpr=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+ R=Math.min(W,H*.7)*S.partSize;U=Math.min(W,520)/390;y0=195*U;}
+function startRound(){score=0;lives=S.lives;wave=1;parts=[];halves=[];pops=[];trail=[];pending=[];time=0;dark=0;darkA=0;flash=0;slowT=0;shieldShow=0;plateT=0;
+ stats={sliced:0,auto:0,hot:0,cold:0,bombs:0};cut={st:'idle',x:0,y:0,list:[],ang:0};
+ PU.forEach(p=>{p.state='fill';p.charge=0;});chosen.forEach(id=>{PUm[id].px=unitTarget(id);});ov.style.display='none';state='play';beginWave();}
+function beginWave(){waveT=0;launchT=.8;darkAt=(wave>=S.darkFromWave&&Math.random()<S.darkChance)?rand(2,S.waveSeconds-S.darkSeconds-1):-1;say('Wave '+wave,1.8);}
+function queueBatch(){const i=wave-1,n=Math.floor(rand(S.batchMin[i],S.batchMax[i]+1));
+ for(let k=0;k<n;k++)pending.push({t:time+k*.18});}
+function spawn(){const i=wave-1;let id='bomb',temp=null;
+ if(Math.random()>=S.bombChance[i]){const list=PARTS.filter(p=>p.from<=wave);id=list[Math.floor(Math.random()*list.length)].id;
+  if(wave>=S.hotColdFromWave&&NORMAL.includes(id)&&Math.random()<(wave<4?S.hotColdStart:Math.min(S.hotColdMax,S.hotColdWave4+S.hotColdStep*(wave-4))))temp=Math.random()<.5?'hot':'cold';}
+ const def=PARTS.find(p=>p.id===id)||{},sm=S.speedMul[i]*(def.fast||1),g=H*S.gravity*sm*sm,vy=-Math.sqrt(2*g*rand(.55,.85)*H),t=2*-vy/g,x=rand(.1*W,.9*W);
+ parts.push({id,temp,r:R*(def.size||1),x,y:H+R,vx:(rand(.12*W,.88*W)-x)/t,vy,g,rot:0,vr:rand(-6,6)});}
+function slicePart(p,ang,auto){if(p.dead)return;p.dead=true;
+ const px=p.x,py=p.y;[1,-1].forEach(s=>halves.push({id:p.id,temp:p.temp,r:p.r,x:px,y:py,a:ang,side:s,rot:p.rot,vr:p.vr+s*3,
+  vx:p.vx+Math.cos(ang+Math.PI/2)*s*90,vy:p.vy+Math.sin(ang+Math.PI/2)*s*90,g:p.g}));
+ if(p.id==='bomb'){
+  if(auto){beep(300,.15,'sawtooth');return;}                       // a bomb cut by the saw blade is harmless
+  stats.bombs++;
+  if(on('sound')){const sp=PUm.sound;sp.uses--;sp.charge=sp.uses/S.shieldUses;shieldShow=S.slowSeconds;slowT=S.slowSeconds;say(sp.uses>0?'Shield used! 1 left':'Shield used!');beep(500,.25,'triangle');if(sp.uses<=0)endPU(sp);}
+  else{lives--;flash=.45;say('Short circuit!');beep(120,.35,'sawtooth');setTimeout(()=>beep(200,.4,'square'),180);if(lives<=0)endRound(false);}
+  return;}
+ let pts=S.points[p.id];if(p.temp==='hot'){pts=auto?0:S.hotPoints;stats.hot++;}else if(p.temp==='cold'){pts+=S.coldBonus;stats.cold++;}
+ stats.sliced++;if(auto)stats.auto++;score=Math.max(0,score+pts);
+ pops.push({x:px,y:py,s:(pts>0?'+':'')+pts,c:pts<0?'#ff6b6b':p.temp==='cold'?'#7fd8ff':'#b6ff3b',t:.9});beep(700+rand(0,200),.08);
+ if(!auto&&++combo===S.greatSliceCombo)say('Great slice!');}
+function cutSeg(x1,y1,x2,y2){const ang=Math.atan2(y2-y1,x2-x1),dx=x2-x1,dy=y2-y1,L=dx*dx+dy*dy||1;
+ parts.slice().forEach(p=>{const t=Math.max(0,Math.min(1,((p.x-x1)*dx+(p.y-y1)*dy)/L));
+  if(Math.hypot(p.x-x1-t*dx,p.y-y1-t*dy)<p.r*.95)slicePart(p,ang,false);});}
+/* does sensor "id" detect part p right now? */
+function matches(id,p){if(p.dead||p.y<y0)return false;
+ if(id==='ir')return p.id==='bomb'&&p.y<y0+irH();
+ if(id==='temp')return p.temp===cfg.temp&&p.y<y0+tmH();
+ const t=(p.y-y0)/(S.coneDepth*H);return p.id!=='bomb'&&t<1&&Math.abs(p.x-cxOf('ultra'))<coneW()/2*t;}
+/* saw blade: waits at home, goes to each detected part, cuts it, then returns */
+function updCutter(dt){const hp=sawHome(),c=cut;c.ang+=dt*18;
+ if(c.st==='idle'){c.x=hp.x;c.y=hp.y;const id=chosen.find(k=>CUTTERS.includes(k)&&on(k));
+  if(id){const L=parts.filter(p=>matches(id,p));if(L.length){c.list=L;c.st='go';slowT=S.slowSeconds;say('BLADE ACTIVATED!');beep(300,.2,'sawtooth');}}return;}
+ let tg=hp;
+ if(c.st==='go'){while(c.list.length&&c.list[0].dead)c.list.shift();if(c.list.length)tg=c.list[0];else c.st='back';}
+ const dx=tg.x-c.x,dy=tg.y-c.y,d=Math.hypot(dx,dy),mv=S.sawSpeed*U*dt;
+ if(c.st==='go'&&d<tg.r){slicePart(tg,Math.atan2(dy,dx),true);c.list.shift();}
+ else if(d<=mv){c.x=tg.x;c.y=tg.y;if(c.st==='back')c.st='idle';}
+ else{c.x+=dx/d*mv;c.y+=dy/d*mv;}}
+function update(dt){time+=dt;waveT+=dt;
+ if(waveT>=S.waveSeconds){wave++;if(wave>S.waves){endRound(true);return;}beginWave();}
+ if(darkAt>=0&&waveT>=darkAt){dark=S.darkSeconds;darkAt=-1;say('Lights out!');}
+ if(dark>0)dark-=dt;darkA+=((dark>0?(on('night')?S.nightAlpha[cfg.night]:S.darkAlpha):0)-darkA)*Math.min(1,dt*6);
+ launchT-=dt;if(launchT<=0){queueBatch();launchT=S.gapSeconds[wave-1];}
+ pending=pending.filter(q=>{if(time>=q.t){spawn();return false;}return true;});
+ const ds=dt*(slowT>0?S.slowFactor:1);
+ for(const o of parts.concat(halves)){o.vy+=o.g*ds;o.x+=o.vx*ds;o.y+=o.vy*ds;o.rot+=o.vr*ds;}
+ parts=parts.filter(p=>{if(p.dead)return false;
+  if(p.y>H+p.r*2&&p.vy>0){if(p.id!=='bomb'&&S.missPenaltyPoints>0)score=Math.max(0,score-S.missPenaltyPoints);return false;}return true;});
+ halves=halves.filter(h=>h.y<H+h.r*3);
+ if(chosen.some(k=>CUTTERS.includes(k)))updCutter(dt);
+ chosen.forEach(id=>{const p=PUm[id];
+  p.px+=(unitTarget(id)-p.px)*Math.min(1,dt*8);if(p.state==='fill'){p.charge+=dt/p.fill;if(p.charge>=1){p.charge=1;p.state='ready';beep(1000,.15);}}
+  else if(p.state==='work'&&!p.hold){p.charge-=dt/p.work;if(p.charge<=0)endPU(p);}});
+ slowT-=dt;shieldShow-=dt;plateT+=((shieldShow>0?1:0)-plateT)*Math.min(1,dt*8);
+ pops.forEach(p=>p.t-=dt);pops=pops.filter(p=>p.t>0);trail=trail.filter(p=>time-p.t<.2);
+ if(flash>0)flash-=dt;if(banner&&(banner.t-=dt)<=0)banner=null;}
+function endRound(win){state='over';best=Math.max(best,score);
+ ov.style.display='block';ov.innerHTML='<img src="'+(win?'bt-win.jpg':'bt-lose.jpg')+'" alt="" onerror="this.style.display=\'none\'" style="display:block;margin:6px auto 0;width:min(60vw,240px);height:auto;border-radius:18px;border:3px solid '+(win?'#b6ff3b':'#2b3a78')+'"><div class="big">'+(win?'You win!':'Game over')+'</div><p style="font-size:22px">Score: <b>'+score+'</b></p><p>Best score: '+best+'</p><p>Waves reached: '+Math.min(wave,S.waves)+' of '+S.waves+'</p><button id="again">Play again</button><button id="chg">Change sensors</button>'+(INAPP?'<button id="bk" style="background:#2b3a78;color:#fff">Back to the arena</button>':'');}
+
+/* ===== 7. SCREENS AND CONTROLS ===== */
+function showChoose(){state='choose';const top=ov.scrollTop;ov.style.display='block';
+ ov.innerHTML='<h1>Robo Sensor Ninja</h1><p>Slice the parts. Pick 1 or 2 sensors. Only one can work at a time.</p>'+PU.map(p=>{
+  const o=p.opts?'<div class="zs">'+p.optName+': '+p.opts.map(a=>'<button data-o="'+p.id+'|'+a[0]+'" class="'+(cfg[p.id]===a[0]?'s':'')+'">'+a[1]+'</button>').join('')+'</div>':'';
+  return '<div class="card '+(chosen.includes(p.id)?'on':'')+'" data-id="'+p.id+'"><svg width="46" height="46" viewBox="0 0 40 40" style="flex:none">'+p.icon+'</svg><div><b>'+p.name+'</b> <span class="tag">'+p.sensor+'</span><p>'+p.line+'</p><p><span class="tag">Parts</span>'+p.hw+'</p><p><span class="tag">Did you know?</span>'+p.know+'</p>'+o+'</div></div>';}).join('')
+  +'<button id="go" '+(chosen.length?'':'disabled')+'>'+(chosen.length?'Start':'Pick 1 or 2 to start')+'</button>'+(INAPP?'<div style="height:64px"></div><button id="bk" style="background:#2b3a78;color:#fff">Back to the arena</button>':'');ov.scrollTop=top;}
+ov.onclick=e=>{const t=e.target;beep(600,.04);
+ if(t.dataset.o){const[id,v]=t.dataset.o.split('|');cfg[id]=v;showChoose();return;}
+ if(t.id==='go'||t.id==='again'){startRound();return;}
+ if(t.id==='chg'){showChoose();return;}
+ if(t.id==='bk'){exitGame();return;}
+ if(t.id==='rs'){ov.style.display='none';state='play';return;}
+ const c=t.closest('.card');if(c){const id=c.dataset.id,i=chosen.indexOf(id);if(i>=0)chosen.splice(i,1);else if(chosen.length<2)chosen.push(id);showChoose();}};
+document.getElementById('pz').onclick=()=>{if(state==='play'){state='pause';ov.style.display='block';ov.innerHTML='<div class="big">Paused</div><button id="rs">Resume</button><button id="chg">Change sensors</button>'+(INAPP?'<button id="bk" style="background:#2b3a78;color:#fff">Back to the arena</button>':'');}
+ else if(state==='pause'){ov.style.display='none';state='play';}};
+const INAPP=(window.parent&&window.parent!==window);if(INAPP)document.getElementById('ex').style.display='block';
+function exitGame(){try{parent.postMessage({ninja:'exit'},location.origin)}catch(e){}}
+document.getElementById('ex').onclick=exitGame;
+addEventListener('message',e=>{if(e.origin!==location.origin)return;const m=e.data;if(m&&m.ninjaPick&&PUm[m.ninjaPick]&&state==='choose'){chosen=[m.ninjaPick];showChoose();}});
+document.getElementById('mu').onclick=e=>{muted=!muted;e.target.textContent=muted?'Unmute':'Mute';};
+cv.addEventListener('pointerdown',e=>{if(state!=='play')return;const x=e.clientX,y=e.clientY;
+ for(let i=0;i<chosen.length;i++){const b=bar(i);if(x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h){usePU(i);return;}}
+ sl=true;combo=0;trail=[{x,y,t:time}];cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointermove',e=>{if(!sl||state!=='play')return;const a=trail[trail.length-1]||{x:e.clientX,y:e.clientY};trail.push({x:e.clientX,y:e.clientY,t:time});cutSeg(a.x,a.y,e.clientX,e.clientY);});
+['pointerup','pointercancel'].forEach(v=>cv.addEventListener(v,()=>{sl=false;}));
+addEventListener('resize',size);
+let last=0;function loop(t){const dt=Math.min(.033,(t-last)/1000||0);last=t;if(state==='play')update(dt);draw();requestAnimationFrame(loop);}
+size();showChoose();requestAnimationFrame(loop);
+</script></body></html>
