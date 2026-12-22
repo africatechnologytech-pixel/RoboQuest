@@ -214,7 +214,7 @@ function draw(){
 }
 
 /* ===== 6. GAME RULES ===== */
-let shieldAng=64,NOTES=[];
+let shieldAng=64,NOTES=[],greats=0,hunt=0,block=0;
 let state='choose',chosen=[],score=0,best=0,lives=3,wave=1,waveT=0,launchT=0,time=0,dark=0,darkAt=-1,darkA=0,flash=0,combo=0,sl=false;
 let parts=[],halves=[],pops=[],trail=[],pending=[],banner=null,stats={};
 const rand=(a,b)=>a+Math.random()*(b-a);
@@ -223,7 +223,7 @@ function size(){dpr=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*dp
  R=Math.min(W,H*.7)*S.partSize;U=Math.min(W,520)/390;y0=195*U;}
 const shieldBad=()=>Math.abs(shieldAng-64)>10;
 const plateGoal=()=>shieldAng<0?0:Math.max(0,Math.min(1.5,shieldAng/64));
-function startRound(){score=0;lives=S.lives;wave=1;parts=[];halves=[];pops=[];trail=[];pending=[];time=0;dark=0;darkA=0;flash=0;slowT=0;shieldShow=0;plateT=0;
+function startRound(){greats=0;hunt=0;block=0;score=0;lives=S.lives;wave=1;parts=[];halves=[];pops=[];trail=[];pending=[];time=0;dark=0;darkA=0;flash=0;slowT=0;shieldShow=0;plateT=0;
  stats={sliced:0,auto:0,hot:0,cold:0,bombs:0};cut={st:'idle',x:0,y:0,list:[],ang:0};
  PU.forEach(p=>{p.state='fill';p.charge=0;});chosen.forEach(id=>{PUm[id].px=unitTarget(id);});ov.style.display='none';state='play';beginWave();}
 function beginWave(){waveT=0;launchT=.8;darkAt=(wave>=S.darkFromWave&&Math.random()<S.darkChance)?rand(2,S.waveSeconds-S.darkSeconds-1):-1;say('Wave '+wave,1.8);}
@@ -238,16 +238,16 @@ function slicePart(p,ang,auto){if(p.dead)return;p.dead=true;
  const px=p.x,py=p.y;[1,-1].forEach(s=>halves.push({id:p.id,temp:p.temp,r:p.r,x:px,y:py,a:ang,side:s,rot:p.rot,vr:p.vr+s*3,
   vx:p.vx+Math.cos(ang+Math.PI/2)*s*90,vy:p.vy+Math.sin(ang+Math.PI/2)*s*90,g:p.g}));
  if(p.id==='bomb'){
-  if(auto){beep(300,.15,'sawtooth');return;}                       // a bomb cut by the saw blade is harmless
+  if(auto){hunt++;beep(300,.15,'sawtooth');return;}                       // a bomb cut by the saw blade is harmless
   stats.bombs++;
   if(on('sound')&&shieldBad()){lives--;flash=.45;say('Shield angle is wrong!');beep(120,.35,'sawtooth');if(lives<=0)endRound(false);}
-  else if(on('sound')){const sp=PUm.sound;sp.uses--;sp.charge=sp.uses/S.shieldUses;shieldShow=S.slowSeconds;slowT=S.slowSeconds;say(sp.uses>0?'Shield used! 1 left':'Shield used!');beep(500,.25,'triangle');if(sp.uses<=0)endPU(sp);}
+  else if(on('sound')){block++;const sp=PUm.sound;sp.uses--;sp.charge=sp.uses/S.shieldUses;shieldShow=S.slowSeconds;slowT=S.slowSeconds;say(sp.uses>0?'Shield used! 1 left':'Shield used!');beep(500,.25,'triangle');if(sp.uses<=0)endPU(sp);}
   else{lives--;flash=.45;say('Short circuit!');beep(120,.35,'sawtooth');setTimeout(()=>beep(200,.4,'square'),180);if(lives<=0)endRound(false);}
   return;}
  let pts=S.points[p.id];if(p.temp==='hot'){pts=auto?0:S.hotPoints;stats.hot++;}else if(p.temp==='cold'){pts+=S.coldBonus;stats.cold++;}
  stats.sliced++;if(auto)stats.auto++;score=Math.max(0,score+pts);
  pops.push({x:px,y:py,s:(pts>0?'+':'')+pts,c:pts<0?'#ff6b6b':p.temp==='cold'?'#7fd8ff':'#b6ff3b',t:.9});beep(700+rand(0,200),.08);
- if(!auto&&++combo===S.greatSliceCombo)say('Great slice!');}
+ if(!auto&&++combo===S.greatSliceCombo){greats++;say('Great slice!');}}
 function cutSeg(x1,y1,x2,y2){const ang=Math.atan2(y2-y1,x2-x1),dx=x2-x1,dy=y2-y1,L=dx*dx+dy*dy||1;
  parts.slice().forEach(p=>{const t=Math.max(0,Math.min(1,((p.x-x1)*dx+(p.y-y1)*dy)/L));
   if(Math.hypot(p.x-x1-t*dx,p.y-y1-t*dy)<p.r*.95)slicePart(p,ang,false);});}
@@ -284,7 +284,7 @@ function update(dt){time+=dt;waveT+=dt;
  slowT-=dt;shieldShow-=dt;plateT+=((shieldShow>0?plateGoal():0)-plateT)*Math.min(1,dt*8);
  pops.forEach(p=>p.t-=dt);pops=pops.filter(p=>p.t>0);trail=trail.filter(p=>time-p.t<.2);
  if(flash>0)flash-=dt;if(banner&&(banner.t-=dt)<=0)banner=null;}
-function endRound(win){state='over';best=Math.max(best,score);
+function endRound(win){if(state==='over')return;state='over';if(INAPP)try{parent.postMessage({ninja:'result',win:!!win,hearts:lives,full:S.lives,st:stats,greats,hunt,block,sensors:chosen.slice()},location.origin)}catch(e){}best=Math.max(best,score);
  ov.style.display='block';ov.innerHTML='<img src="'+(win?'bt-win.jpg':'bt-lose.jpg')+'" alt="" onerror="this.style.display=\'none\'" style="display:block;margin:6px auto 0;width:min(60vw,240px);height:auto;border-radius:18px;border:3px solid '+(win?'#b6ff3b':'#2b3a78')+'"><div class="big">'+(win?'You win!':'Game over')+'</div><p style="font-size:22px">Score: <b>'+score+'</b></p><p>Best score: '+best+'</p><p>Waves reached: '+Math.min(wave,S.waves)+' of '+S.waves+'</p>'+(!win&&NOTES.length?'<div id="why" style="text-align:left;background:#3a2a10;border:2px solid #ffb454;border-radius:14px;padding:10px 14px;margin:8px auto;max-width:340px"><b style="color:#ffb454">Why it went wrong</b>'+NOTES.map(n=>'<p style="margin:6px 0;font-size:15px">'+n+'</p>').join('')+'</div>':'')+'<button id="again">Play again</button><button id="chg">Change sensors</button>';}
 
 /* ===== 7. SCREENS AND CONTROLS ===== */
@@ -312,6 +312,7 @@ cv.addEventListener('pointerdown',e=>{if(state!=='play')return;const x=e.clientX
  sl=true;combo=0;trail=[{x,y,t:time}];cv.setPointerCapture(e.pointerId);});
 cv.addEventListener('pointermove',e=>{if(!sl||state!=='play')return;const a=trail[trail.length-1]||{x:e.clientX,y:e.clientY};trail.push({x:e.clientX,y:e.clientY,t:time});cutSeg(a.x,a.y,e.clientX,e.clientY);});
 ['pointerup','pointercancel'].forEach(v=>cv.addEventListener(v,()=>{sl=false;}));
+addEventListener('message',e=>{if(e.origin!==location.origin)return;const m=e.data;if(m&&m.njTags&&m.njTags.length&&state==='over'){const o=document.getElementById('ov');if(o&&!document.getElementById('newtag'))o.insertAdjacentHTML('afterbegin','<div id="newtag" style="background:#14532d;border:2px solid #22c55e;border-radius:14px;padding:8px 12px;margin:8px auto;max-width:340px"><b>New tag!</b><br>'+m.njTags.map(t=>t.replace(/</g,'&lt;')).join('<br>')+'</div>');}});
 addEventListener('resize',size);
 let last=0;function loop(t){const dt=Math.min(.033,(t-last)/1000||0);last=t;if(state==='play')update(dt);draw();requestAnimationFrame(loop);}
 size();{try{const q=/cfg=([^&]+)/.exec(location.hash||'');if(q){const d=JSON.parse(decodeURIComponent(q[1]));Object.assign(cfg,d.cf||{});if('ang' in d)shieldAng=(d.ang===null)?-1:d.ang;NOTES=d.why||[];}}catch(e){}}

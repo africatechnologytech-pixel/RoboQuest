@@ -123,7 +123,7 @@ main.dk{background:linear-gradient(#0a1830,#0c2347);color:#eaf2ff;border-radius:
 .njsl{display:flex;gap:10px;justify-content:space-around;margin-bottom:10px}.njslot{display:flex;align-items:center;gap:8px;text-align:left;flex:1}.njslot small{display:block;opacity:.85;font-size:12px;line-height:1.25}
 .njbox{width:46px;height:46px;border:3px solid #2563eb;border-radius:10px;display:flex;align-items:center;justify-content:center;flex:none;background:#0a1d45}
 .njgo{width:100%;margin:0;background:linear-gradient(#34d63c,#16a34a);color:#fff;font-weight:900;font-size:24px;letter-spacing:1px;border-radius:20px;padding:14px;border:0}.njgo:disabled{opacity:.35}.njgo:not(:disabled){box-shadow:0 0 18px 5px rgba(52,214,60,.85);animation:njglow 1.4s ease-in-out infinite alternate}@keyframes njglow{from{box-shadow:0 0 10px 2px rgba(52,214,60,.6)}to{box-shadow:0 0 24px 8px rgba(120,255,110,.95)}}.njset{display:block;color:#b6ff3b;font-size:14px}.njbar{display:block;height:7px;border-radius:5px;background:#1e3a8a;margin:2px 0}.njbar i{display:block;height:100%;border-radius:5px;background:#34d63c}.njwarn{display:block;color:#ffb454;font-size:12px;line-height:1.25}
-.njpop{background:#121c4a;border:3px solid #2563eb;border-radius:22px;padding:18px;max-width:340px;width:100%;color:#fff;text-align:center}.njpop h3{margin:6px 0}.njpop p{margin:4px 0 10px}.njpop ol{text-align:left;margin:6px 0 12px;padding-left:28px;line-height:1.6}.njpop small{opacity:.7}
+.njtb{width:100%;margin:6px 0;padding:12px;font-weight:800;font-size:16px;border-radius:16px;background:#1e3a8a;color:#fff;border:2px solid #60a5fa;text-align:left}.njtp{background:#0c2352;border:2px solid #2563eb;border-radius:18px;padding:10px;color:#fff;margin-bottom:14px}.njtr{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-top:1px solid #1e3a8a}.njtr small{display:block;opacity:.8;font-size:12px}.njtr.got{background:rgba(34,197,94,.12)}.njtic{font-size:24px;width:32px;text-align:center}.njpop{background:#121c4a;border:3px solid #2563eb;border-radius:22px;padding:18px;max-width:340px;width:100%;color:#fff;text-align:center}.njpop h3{margin:6px 0}.njpop p{margin:4px 0 10px}.njpop ol{text-align:left;margin:6px 0 12px;padding-left:28px;line-height:1.6}.njpop small{opacity:.7}
 @keyframes shk{0%{transform:translate(0,0)}25%{transform:translate(1.5px,-1px)}50%{transform:translate(-1.5px,1px)}75%{transform:translate(1px,1px)}100%{transform:translate(0,0)}}#sv.shake{animation:shk .12s linear infinite}
 img,video,svg{-webkit-touch-callout:none;-webkit-user-drag:none}
 body :not(input):not(textarea):not([contenteditable]){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -894,6 +894,37 @@ function njRead(p,id){const B=njBlocks(p),conds=B.filter(b=>b.k==="if"&&b.c&&/^A
   const a=Math.max(0,Math.min(180,+s.a||0)),ok=Math.abs(a-SHIELD_OK)<=SHIELD_TOL;
   return{v:a,lab:a+"°",warn:ok?null:"This angle is off. The shield needs about "+SHIELD_OK+"°.",why:ok?null:"Your servo turned to "+a+"°, but the shield needs about "+SHIELD_OK+"° to cover your hearts. Change the angle in your program."}}
  return{v:null,lab:""}}
+/* ===== Sensor Ninja tags ===== */
+const NJT=[
+ {id:"perfect",ic:"❤️",n:"Perfect Hearts",d:"Win a battle (all 10 waves) without losing a heart."},
+ {id:"nobomb",ic:"💣",n:"No Bombs",d:"Win a battle without cutting a single bomb yourself."},
+ {id:"fire",ic:"🔥",n:"Fire Cutter",d:"Cut 100 hot parts (all your games added together).",c:"hot",g:100},
+ {id:"ice",ic:"🧊",n:"Ice Cutter",d:"Cut 100 cold parts (all your games added together).",c:"cold",g:100},
+ {id:"slicer",ic:"⚔️",n:"Slicer",d:"Cut 500 parts in total (all your games added together).",c:"cut",g:500},
+ {id:"combo",ic:"✨",n:"Combo Master",d:"Get 10 Great slices in one game."},
+ {id:"hunter",ic:"🪚",n:"Bomb Hunter",d:"Cut 50 bombs with the saw blade (Bomb Scanner or Assistive Blade).",c:"hunt",g:50},
+ {id:"guard",ic:"🛡️",n:"Shield Guard",d:"Block 20 bombs with the Bomb Shield.",c:"block",g:20},
+ {id:"w_night",ic:"🔆",n:"Night Walker",d:"Win a battle with Night Vision.",w:"night"},
+ {id:"w_ir",ic:"📡",n:"Scanner Pro",d:"Win a battle with the Bomb Scanner.",w:"ir"},
+ {id:"w_ultra",ic:"🔺",n:"Blade Pro",d:"Win a battle with the Assistive Blade.",w:"ultra"},
+ {id:"w_temp",ic:"🌡️",n:"Thermo Expert",d:"Win a battle with Thermal Detection.",w:"temp"},
+ {id:"w_sound",ic:"🛡️",n:"Shield Winner",d:"Win a battle with the Bomb Shield.",w:"sound"},
+ {id:"master",ic:"🏆",n:"Sensor Master",d:"Win at least one battle with each of the five sensors."}];
+function njData(){state.nj=state.nj||{};const d=state.nj;d.c=d.c||{};d.w=d.w||{};d.t=d.t||{};d.wins=d.wins||0;return d}
+function njCount(k){return njData().c[k]||0}
+function njResult(m){const d=njData(),was={...d.t},s=m.st||{};
+ d.c.hot=(d.c.hot||0)+(s.hot||0);d.c.cold=(d.c.cold||0)+(s.cold||0);d.c.cut=(d.c.cut||0)+(s.sliced||0);d.c.hunt=(d.c.hunt||0)+(m.hunt||0);d.c.block=(d.c.block||0)+(m.block||0);
+ if(m.win){d.wins++;(m.sensors||[]).forEach(k=>d.w[k]=(d.w[k]||0)+1);
+  if(m.hearts>=m.full)d.t.perfect=1;if(!s.bombs)d.t.nobomb=1}
+ if((m.greats||0)>=10)d.t.combo=1;
+ NJT.forEach(t=>{if(t.c&&(d.c[t.c]||0)>=t.g)d.t[t.id]=1;if(t.w&&d.w[t.w])d.t[t.id]=1});
+ if(["night","ir","ultra","temp","sound"].every(k=>d.w[k]))d.t.master=1;
+ const fresh=NJT.filter(t=>d.t[t.id]&&!was[t.id]);try{save()}catch(e){}
+ const f=document.querySelector("#njgame iframe");if(f&&f.contentWindow&&fresh.length)f.contentWindow.postMessage({njTags:fresh.map(t=>t.ic+" "+t.n)},location.origin)}
+let NJTO=false,NJTSEL=null;
+function njTagsHtml(){const d=njData(),n=NJT.filter(t=>d.t[t.id]).length;
+ return `<button class="njtb" onclick="NJTO=!NJTO;NJTSEL=null;ninjaDraw()">🏷️ My tags · ${n}/${NJT.length} ${NJTO?"▴":"▾"}</button>`+(NJTO?`<div class="njtp"><div style="margin-bottom:6px">⚔️ Battles won: <b>${d.wins}</b></div>`+NJT.map(t=>{const got=!!d.t[t.id],v=t.c?Math.min(njCount(t.c),t.g):0;
+  return `<div class="njtr${got?" got":""}"><span class="njtic">${t.ic}</span><div style="flex:1"><b>${t.n}</b> <span style="float:right">${got?"✅ Earned":t.c?v+" / "+t.g:"Not yet"}</span><small>${t.d}</small>${t.c&&!got?`<span class="njbar"><i style="width:${v/t.g*100}%"></i></span>`:""}</div></div>`}).join("")+"</div>":"")}
 function njClean(){NJS=NJS.map(c=>{if(!c)return null;const s=NJ.find(x=>x.id===c.id),p=state.projects[c.k];return s&&p&&(p.type||"e")==="e"&&njHas(p,s)?c:null})}   // drop a place if its project was deleted or lost the parts
 function rqNinjaOk(){try{return localStorage.rq_role!=="student"||!!state.ninjaOn}catch(e){return true}}
 function rqNinjaCard(){const ok=rqNinjaOk();return `<div class="njc${ok?"":" locked"}"${ok?' onclick="ninjaScreen()"':""}><img src="bt-ninja.jpg" alt="Sensor Ninja Arena">${ok?"":'<svg class="padlock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5" fill="#cbd5e1"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="#cbd5e1" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="16" r="1.6" fill="#475569"/></svg><div class="njl">LOCKED · Your teacher will open this arena for you.</div>'}</div>`}
@@ -904,7 +935,7 @@ function ninjaDraw(){njClean();const n=NJS.filter(Boolean).length;
   return `<div class="njr${sel?" on":""}"><div class="njti"><svg viewBox="0 0 40 40" width="40" height="40">${s.icon}</svg></div><div class="njn">${s.name}</div><button class="nje" aria-label="Information about ${s.name}" onclick="ninjaInfo('${s.id}')">${NJEYE}</button><button class="njsel" onclick="ninjaPick('${s.id}')">${sel?"Change":"Select"}</button></div>`}).join("")
   +`<div class="njx"><div class="njxt">Select Sensors</div><div class="njsl">`+[0,1].map(i=>{const c=NJS[i],s=c&&NJ.find(x=>x.id===c.id),p=c&&state.projects[c.k];
    return `<div class="njslot" ${c?`onclick="ninjaClear(${i})"`:""}><div class="njbox">${c?`<svg viewBox="0 0 40 40" width="34" height="34">${s.icon}</svg>`:""}</div><div><b>Sensor ${i+1}</b><small>${c?esc(s.name)+"<br>"+esc(p.name)+"<br>"+njSet(c)+"<br><i>tap to clear</i>":"empty"}</small></div></div>`}).join("")
-  +`</div><button class="njgo" ${n?"":"disabled"} onclick="ninjaStart()">START</button></div>`;el("screen").classList.add("dk")}
+  +`</div><button class="njgo" ${n?"":"disabled"} onclick="ninjaStart()">START</button></div>`+njTagsHtml();el("screen").classList.add("dk")}
 function njSet(c){const r=njRead(state.projects[c.k],c.id);let x=`<b class="njset">${r.lab}</b>`;if(r.pct!==undefined)x+=`<span class="njbar"><i style="width:${r.pct}%"></i></span>`;if(r.warn)x+=`<span class="njwarn">⚠ ${r.warn}</span>`;return x}
 function ninjaInfo(id){const s=NJ.find(x=>x.id===id);if(!s)return;const d=document.createElement("div");d.id="njinfo";d.style.cssText="position:fixed;inset:0;z-index:9100;background:rgba(5,10,30,.88);display:flex;align-items:center;justify-content:center;padding:18px";
  d.innerHTML=`<div class="njpop"><svg viewBox="0 0 40 40" width="56" height="56">${s.icon}</svg><h3>${s.name}</h3><p>${s.line}</p><b>Parts you need</b><ol>${s.parts.map(x=>`<li>${x}</li>`).join("")}</ol><small>Tap anywhere to close</small></div>`;d.onclick=()=>d.remove();document.body.appendChild(d)}
@@ -918,7 +949,7 @@ function ninjaExit(){const d=document.getElementById("njgame");if(d)d.remove()}
 function ninjaStart(){njClean();const ids=NJS.filter(Boolean).map(c=>c.id);if(!ids.length||!rqNinjaOk())return;ninjaExit();
  const d=document.createElement("div");d.id="njgame";d.style.cssText="position:fixed;inset:0;z-index:9200;background:#0b1230";const f=document.createElement("iframe");const cf={night:"dim",ir:"medium",ultra:"medium",temp:"hot"},why=[];let ang=null;NJS.filter(Boolean).forEach(c=>{const r=njRead(state.projects[c.k],c.id);if(c.id==="sound")ang=r.v;else cf[c.id]=r.v;if(r.why)why.push(r.why)});
  f.src="ninja.html#go="+ids.join(",")+"&cfg="+encodeURIComponent(JSON.stringify({cf,ang,why}));f.style.cssText="border:0;width:100%;height:100%;display:block";d.appendChild(f);document.body.appendChild(d)}
-window.addEventListener("message",e=>{if(e.origin===location.origin&&e.data&&e.data.ninja==="exit")ninjaExit()});
+window.addEventListener("message",e=>{if(e.origin!==location.origin||!e.data)return;if(e.data.ninja==="exit")ninjaExit();else if(e.data.ninja==="result"){try{njResult(e.data)}catch(x){}}});
 function fight(ai,pk){try{state.projects.forEach(linkX)}catch(e){}window.RQKEEP=window.RQLS;const a=state.arenas[ai],p=state.projects[pk],r=evalBattle(p,a),c=r.cm;el("screen").innerHTML=nav()+`<div class="fhead"><button onclick="arenaScreen(${ai})">← Back</button><b>🛠️ ${esc(p.name)}</b></div><div class="rotmsg">↻ Turn your phone sideways for the best view</div><div class="hud"><div><span>💪 Power</span><div class="meter"><i id="mpow"></i></div><small id="mpowt"></small></div><div><span>⏱️ Time</span><div class="meter"><i id="mtim"></i></div><small id="mtimt"></small></div><div><span>⚡ Speed</span><b id="mspd">—</b></div></div><div class="stagewrap"><svg id="sv" class="bsv"></svg><div id="bcount" class="cd"></div></div><button id="runbtn" style="display:none"></button><div id="sres" style="display:none"></div><div id="btimer" class="muted" style="margin:6px 0;text-align:center"></div><div id="bres"></div>`;el("screen").classList.add("dk");if(!window.RQLS){window.RQLS=true;document.body.classList.add("ls");rqLandscape(true)}if(c){const need=c.need||r.Freq,pw=Math.min(1,c.F/Math.max(0.01,need));el("mpow").style.width=(pw*100)+"%";el("mpow").style.background=c.fOK?"#7ed321":"#ef4444";el("mpowt").textContent=`${c.fOK?"":"😓 Struggling: "}${(+c.F.toFixed(1))} N of ${(+need.toFixed(1))} N needed`;el("mspd").textContent=(+c.v.toFixed(1))+" cm/s";el("mtimt").textContent="limit "+a.time+" s"}else{el("mpowt").textContent="no machine power";el("mtimt").textContent="limit "+a.time+" s"}
 const P=r.simp,B={a,r,ai,pk,done:false,ts:1,tend:1.8,u:1,F0:null};
 if(c&&c.kind==="car"){const car=c.car,sg=car.v>0?1:-1,bb=bboxParts(P.parts),front=sg>0?bb.x1:bb.x0;B.kind="car";B.hz=true;B.sg=sg;B.start=[front+sg*23,car.gy-17];B.du=a.dist/CMU;B.v=Math.abs(car.v);B.trav=B.du;car.lo=-1e9;car.hi=1e9;if(c.fOK){B.tend=Math.max(0.5,Math.min(B.du/B.v,a.time/SPD))}else{const q=c.F/Math.max(0.01,c.need||r.Freq);if(q>=0.5&&!c.slip){const g=0.35*(q-0.5)/0.5;B.g=g;car.v*=g;B.v=Math.abs(car.v);Object.values(r.res.rot).forEach(x=>{x.w*=g});B.tend=Math.max(0.5,Math.min(a.time/SPD,0.85*B.du/Math.max(B.v,1e-6)))}else{B.tend=Math.max(1.8,a.time/SPD);car.v=0;B.v=0;if(!c.slip)Object.values(r.res.rot).forEach(x=>{x.w=0})}B.stuck=true}B.ts=Math.max(1,B.tend/6);if(B.kind==="car"&&B.v>1e-6)B.ts=RDTS}else if(c&&c.k){const rk=P.parts.find(o=>o.id===c.rid),hz=!rk.rot,sg=c.k.v>0?1:-1,L=(rk.len-1)*LP,k=c.k;B.rk=rk;B.hz=hz;B.sg=sg;B.F0=hz?[sg>0?rk.i*LP+L+6:rk.i*LP-6,rk.j*LP]:[rk.i*LP,sg>0?rk.j*LP+L+6:rk.j*LP-6];B.start=[B.F0[0]+(hz?sg*17:0),B.F0[1]+(hz?0:sg*17)];B.du=a.dist/CMU;B.v=Math.abs(k.v);B.trav=sg>0?k.hi:-k.lo;
