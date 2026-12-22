@@ -281,22 +281,22 @@ function update(dt){time+=dt;waveT+=dt;
  pops.forEach(p=>p.t-=dt);pops=pops.filter(p=>p.t>0);trail=trail.filter(p=>time-p.t<.2);
  if(flash>0)flash-=dt;if(banner&&(banner.t-=dt)<=0)banner=null;}
 function endRound(win){state='over';best=Math.max(best,score);
- ov.style.display='block';ov.innerHTML='<img src="'+(win?'bt-win.jpg':'bt-lose.jpg')+'" alt="" onerror="this.style.display=\'none\'" style="display:block;margin:6px auto 0;width:min(60vw,240px);height:auto;border-radius:18px;border:3px solid '+(win?'#b6ff3b':'#2b3a78')+'"><div class="big">'+(win?'You win!':'Game over')+'</div><p style="font-size:22px">Score: <b>'+score+'</b></p><p>Best score: '+best+'</p><p>Waves reached: '+Math.min(wave,S.waves)+' of '+S.waves+'</p><button id="again">Play again</button><button id="chg">Change sensors</button>'+(INAPP?'<button id="bk" style="background:#2b3a78;color:#fff">Back to the arena</button>':'');}
+ ov.style.display='block';ov.innerHTML='<img src="'+(win?'bt-win.jpg':'bt-lose.jpg')+'" alt="" onerror="this.style.display=\'none\'" style="display:block;margin:6px auto 0;width:min(60vw,240px);height:auto;border-radius:18px;border:3px solid '+(win?'#b6ff3b':'#2b3a78')+'"><div class="big">'+(win?'You win!':'Game over')+'</div><p style="font-size:22px">Score: <b>'+score+'</b></p><p>Best score: '+best+'</p><p>Waves reached: '+Math.min(wave,S.waves)+' of '+S.waves+'</p><button id="again">Play again</button><button id="chg">Change sensors</button>';}
 
 /* ===== 7. SCREENS AND CONTROLS ===== */
 function showChoose(){state='choose';const top=ov.scrollTop;ov.style.display='block';
  ov.innerHTML='<h1>Robo Sensor Ninja</h1><p>Slice the parts. Pick 1 or 2 sensors. Only one can work at a time.</p>'+PU.map(p=>{
   const o=p.opts?'<div class="zs">'+p.optName+': '+p.opts.map(a=>'<button data-o="'+p.id+'|'+a[0]+'" class="'+(cfg[p.id]===a[0]?'s':'')+'">'+a[1]+'</button>').join('')+'</div>':'';
   return '<div class="card '+(chosen.includes(p.id)?'on':'')+'" data-id="'+p.id+'"><svg width="46" height="46" viewBox="0 0 40 40" style="flex:none">'+p.icon+'</svg><div><b>'+p.name+'</b> <span class="tag">'+p.sensor+'</span><p>'+p.line+'</p><p><span class="tag">Parts</span>'+p.hw+'</p><p><span class="tag">Did you know?</span>'+p.know+'</p>'+o+'</div></div>';}).join('')
-  +'<button id="go" '+(chosen.length?'':'disabled')+'>'+(chosen.length?'Start':'Pick 1 or 2 to start')+'</button>'+(INAPP?'<div style="height:64px"></div><button id="bk" style="background:#2b3a78;color:#fff">Back to the arena</button>':'');ov.scrollTop=top;}
+  +'<button id="go" '+(chosen.length?'':'disabled')+'>'+(chosen.length?'Start':'Pick 1 or 2 to start')+'</button>'+'';ov.scrollTop=top;}
 ov.onclick=e=>{const t=e.target;beep(600,.04);
  if(t.dataset.o){const[id,v]=t.dataset.o.split('|');cfg[id]=v;showChoose();return;}
  if(t.id==='go'||t.id==='again'){startRound();return;}
- if(t.id==='chg'){showChoose();return;}
+ if(t.id==='chg'){if(INAPP)exitGame();else showChoose();return;}
  if(t.id==='bk'){exitGame();return;}
  if(t.id==='rs'){ov.style.display='none';state='play';return;}
  const c=t.closest('.card');if(c){const id=c.dataset.id,i=chosen.indexOf(id);if(i>=0)chosen.splice(i,1);else if(chosen.length<2)chosen.push(id);showChoose();}};
-document.getElementById('pz').onclick=()=>{if(state==='play'){state='pause';ov.style.display='block';ov.innerHTML='<div class="big">Paused</div><button id="rs">Resume</button><button id="chg">Change sensors</button>'+(INAPP?'<button id="bk" style="background:#2b3a78;color:#fff">Back to the arena</button>':'');}
+document.getElementById('pz').onclick=()=>{if(state==='play'){state='pause';ov.style.display='block';ov.innerHTML='<div class="big">Paused</div><button id="rs">Resume</button><button id="chg">Change sensors</button>';}
  else if(state==='pause'){ov.style.display='none';state='play';}};
 const INAPP=(window.parent&&window.parent!==window);if(INAPP)document.getElementById('ex').style.display='block';
 function exitGame(){try{parent.postMessage({ninja:'exit'},location.origin)}catch(e){}}
@@ -310,5 +310,5 @@ cv.addEventListener('pointermove',e=>{if(!sl||state!=='play')return;const a=trai
 ['pointerup','pointercancel'].forEach(v=>cv.addEventListener(v,()=>{sl=false;}));
 addEventListener('resize',size);
 let last=0;function loop(t){const dt=Math.min(.033,(t-last)/1000||0);last=t;if(state==='play')update(dt);draw();requestAnimationFrame(loop);}
-size();showChoose();requestAnimationFrame(loop);
+size();{const m=/go=([a-z,]+)/.exec(location.hash||''),ids=m?m[1].split(',').filter(k=>PUm[k]).slice(0,2):[];if(ids.length){chosen=ids;startRound();}else showChoose();}requestAnimationFrame(loop);
 </script></body></html>
