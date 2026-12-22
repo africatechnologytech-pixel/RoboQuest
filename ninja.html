@@ -85,7 +85,7 @@ const on=id=>{const p=PUm[id];return !!p&&p.state==='work';};
 const busy=()=>chosen.some(id=>PUm[id].state==='work'&&!PUm[id].hold);      // only one sensor works at a time
 function startPU(p){p.state='work';p.charge=1;if(p.hold)p.uses=S.shieldUses;p.activate();}
 function endPU(p){p.state='fill';p.charge=0;}
-function usePU(i){const p=PUm[chosen[i]];if(p&&p.state==='ready'&&!busy())startPU(p);}
+function usePU(i){if(BAD.includes(chosen[i])){say('Fix your program first',1.6);beep(160,.2,'square');return;}const p=PUm[chosen[i]];if(p&&p.state==='ready'&&!busy())startPU(p);}
 
 /* ===== 4. PARTS ===== */
 const NORMAL=['battery','resistor','led','gear','button'];
@@ -207,14 +207,15 @@ function draw(){
  chosen.forEach((id,i)=>{const p=PUm[id],b=bar(i),ready=p.state==='ready'&&!busy();
   ctx.fillStyle='#121c4a';ctx.beginPath();ctx.roundRect(b.x,b.y,b.w,b.h,14);ctx.fill();
   ctx.save();if(ready){ctx.shadowColor='#b6ff3b';ctx.shadowBlur=14+8*Math.sin(time*8);}
-  ctx.fillStyle=p.state==='work'?'#4dd2ff':'#b6ff3b';ctx.beginPath();ctx.roundRect(b.x,b.y,Math.max(0,b.w*p.charge),b.h,14);ctx.fill();ctx.restore();
+  const bd=BAD.includes(id);ctx.fillStyle=bd?'#4b5563':p.state==='work'?'#4dd2ff':'#b6ff3b';ctx.beginPath();ctx.roundRect(b.x,b.y,Math.max(0,bd?b.w:b.w*p.charge),b.h,14);ctx.fill();ctx.restore();
   ctx.textAlign='center';ctx.lineJoin='round';ctx.strokeStyle='#0b1230';ctx.fillStyle='#fff';ctx.lineWidth=4;ctx.font='bold 16px sans-serif';ctx.strokeText(p.name,b.x+b.w/2,b.y+23);ctx.fillText(p.name,b.x+b.w/2,b.y+23);
-  const st=p.state==='ready'?(busy()?'Wait...':'Tap to use'):p.state==='work'?(p.hold?'Ready: '+p.uses+' left':'Working'):'Filling...';ctx.font='bold 13px sans-serif';ctx.strokeText(st,b.x+b.w/2,b.y+43);ctx.fillText(st,b.x+b.w/2,b.y+43);});
+  const st=bd?'Fix your program':p.state==='ready'?(busy()?'Wait...':'Tap to use'):p.state==='work'?(p.hold?'Ready: '+p.uses+' left':'Working'):'Filling...';ctx.font='bold 13px sans-serif';ctx.strokeText(st,b.x+b.w/2,b.y+43);ctx.fillText(st,b.x+b.w/2,b.y+43);
+  if(bd){const tx=b.x+b.w-17,ty=b.y+4;ctx.save();ctx.fillStyle='#facc15';ctx.strokeStyle='#7c5a00';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(tx+15,ty+26);ctx.lineTo(tx-15,ty+26);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle='#1a1a1a';ctx.font='bold 17px sans-serif';ctx.textAlign='center';ctx.fillText('!',tx,ty+24);ctx.restore();}});
  if(banner){const fs=Math.min(44,W*.92/(banner.s.length*.62));ctx.globalAlpha=Math.min(1,banner.t/.4);ctx.fillStyle='#fff';ctx.font='bold '+fs+'px sans-serif';ctx.textAlign='center';ctx.shadowColor='#000';ctx.shadowBlur=8;ctx.fillText(banner.s,W/2,H*.32);ctx.shadowBlur=0;ctx.globalAlpha=1;}
 }
 
 /* ===== 6. GAME RULES ===== */
-let shieldAng=64,NOTES=[],greats=0,hunt=0,block=0;
+let shieldAng=64,NOTES=[],BAD=[],greats=0,hunt=0,block=0;
 let state='choose',chosen=[],score=0,best=0,lives=3,wave=1,waveT=0,launchT=0,time=0,dark=0,darkAt=-1,darkA=0,flash=0,combo=0,sl=false;
 let parts=[],halves=[],pops=[],trail=[],pending=[],banner=null,stats={};
 const rand=(a,b)=>a+Math.random()*(b-a);
@@ -315,6 +316,6 @@ cv.addEventListener('pointermove',e=>{if(!sl||state!=='play')return;const a=trai
 addEventListener('message',e=>{if(e.origin!==location.origin)return;const m=e.data;if(m&&m.njTags&&m.njTags.length&&state==='over'){const o=document.getElementById('ov');if(o&&!document.getElementById('newtag'))o.insertAdjacentHTML('afterbegin','<div id="newtag" style="background:#14532d;border:2px solid #22c55e;border-radius:14px;padding:8px 12px;margin:8px auto;max-width:340px"><b>New tag!</b><br>'+m.njTags.map(t=>t.replace(/</g,'&lt;')).join('<br>')+'</div>');}});
 addEventListener('resize',size);
 let last=0;function loop(t){const dt=Math.min(.033,(t-last)/1000||0);last=t;if(state==='play')update(dt);draw();requestAnimationFrame(loop);}
-size();{try{const q=/cfg=([^&]+)/.exec(location.hash||'');if(q){const d=JSON.parse(decodeURIComponent(q[1]));Object.assign(cfg,d.cf||{});if('ang' in d)shieldAng=(d.ang===null)?-1:d.ang;NOTES=d.why||[];}}catch(e){}}
+size();{try{const q=/cfg=([^&]+)/.exec(location.hash||'');if(q){const d=JSON.parse(decodeURIComponent(q[1]));Object.assign(cfg,d.cf||{});if('ang' in d)shieldAng=(d.ang===null)?-1:d.ang;NOTES=d.why||[];BAD=d.bad||[];}}catch(e){}}
 {const m=/go=([a-z,]+)/.exec(location.hash||''),ids=m?m[1].split(',').filter(k=>PUm[k]).slice(0,2):[];if(ids.length){chosen=ids;startRound();}else showChoose();}requestAnimationFrame(loop);
 </script></body></html>
