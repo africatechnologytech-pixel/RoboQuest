@@ -356,24 +356,43 @@ async function rqSnapIdx(i){let u="";try{openProject(i);await new Promise(r=>set
  try{if(sim){sim.run=false;if(sim.raf){cancelAnimationFrame(sim.raf);sim.raf=0}}}catch(x){}try{home()}catch(x){}return u}
 function rqCnt(p){const m={};((p&&p.parts)||[]).forEach(o=>{if(o.t==="case")return;m[o.t]=(m[o.t]||0)+1});return m}
 function rqNm(t){try{if(typeof SIMT==="object"&&SIMT[t])return SIMT[t]}catch(x){}return t.charAt(0).toUpperCase()+t.slice(1).replace(/_/g," ")}
-function rqBTxt(L,d){const pad="  ".repeat(d);return (L||[]).map(b=>{if(!b||typeof b!=="object")return"";const k=b.k,c=b.c||{};
- if(k==="set")return pad+"Turn pin "+b.pin+" "+(b.v==="p"?"DIM to "+(b.n!=null?b.n:"")+"%":(b.v?"ON":"OFF"));
- if(k==="wait")return pad+"Wait "+b.s+" seconds";if(k==="say")return pad+'Write on screen: "'+(b.t||"")+'"';
- if(k==="spot")return pad+"Servo on pin "+b.pin+" follows the potentiometer on "+(b.a||"A0");
- if(k==="servo")return pad+"Servo on pin "+b.pin+" turn to "+(b.a===undefined?90:b.a)+" degrees";
- if(k==="motor")return pad+"Motor driver pins "+b.i1+" and "+b.i2+": go "+(b.d||"fwd");
- if(k==="rgb")return pad+"Colour light r"+b.r+" g"+b.g+" b"+b.b+": "+(b.c||"");if(k==="seg")return pad+"Show the number "+(b.n||0);
- if(k==="mput")return pad+"Memory box "+(b.name||"box1")+" = "+(b.v===undefined?0:b.v);if(k==="madd")return pad+"Memory box "+(b.name||"box1")+" add "+(b.n===undefined?1:b.n);
- if(k==="rep")return pad+"Repeat "+(b.n===undefined?3:b.n)+" times:\n"+rqBTxt(b.a,d+1);
- return pad+"If "+(c.pin==="mem"?"memory box "+(c.name||"box1"):c.pin)+" is "+(c.t||"high")+(c.n!=null?" "+c.n:"")+":\n"+rqBTxt(b.a,d+1)+((b.b&&b.b.length)?"\n"+pad+"Otherwise:\n"+rqBTxt(b.b,d+1):"")}).filter(Boolean).join("\n")}
-function rqCode(p){let o=null;((p&&p.parts)||[]).forEach(q=>{if(q.t==="mcu"&&q.prog&&!o)o=q});if(!o)return"";const a=rqBTxt(o.prog.setup,1),b=rqBTxt(o.prog.loop,1);return (a?"Once, at the start:\n"+a+"\n\n":"")+"Again and again:\n"+(b||"  (empty)")}
+function rqBTxt(L,d){const pad="  ".repeat(d),CN={high:"is HIGH (60 or more)",low:"is LOW (30 or less)",above:"is above",below:"is below",press:"was just pressed",release:"was just let go"},MO={eq:"is equal to",gt:"is more than",lt:"is less than",yes:"is Yes",no:"is No"},DR={fwd:"Forward",back:"Backward",stop:"Stop"},fl=v=>v?" follow ["+v+"]":"";return (L||[]).map(b=>{if(!b||typeof b!=="object")return"";const k=b.k,c=b.c||{};
+ if(k==="set")return pad+"Turn pin ["+b.pin+"] "+(b.v==="p"?"[DIM to] ["+(b.pc===undefined?50:b.pc)+"] %"+(b.ps?" follow ["+b.ps+"]":""):(b.v?"[ON]":"[OFF]"));
+ if(k==="wait")return pad+"Wait ["+b.s+"] seconds";if(k==="say")return pad+"🖥️ Write on screen | screen pin ["+b.pin+"] | text ["+(b.t||"")+"]"+(b.src?" | and the reading of ["+b.src+"]":"");
+ if(k==="spot")return pad+"🎛️ Servo follows the potentiometer | servo on pin ["+b.pin+"] | potentiometer on pin ["+(b.a||"A0")+"]";
+ if(k==="servo")return pad+"🦾 Servo | on pin ["+b.pin+"] | turn to ["+(b.a===undefined?90:b.a)+"] °";
+ if(k==="motor")return pad+"🔧 Motor driver | IN1 pin ["+b.i1+"] | IN2 pin ["+b.i2+"] | go ["+(DR[b.d||"fwd"]||"Forward")+"] | at ["+(b.sp===undefined?100:b.sp)+"] % speed | follow ["+(b.ps||"my number")+"]";
+ if(k==="rgb")return pad+"🌈 Colour light | red pin ["+b.r+"] | green pin ["+b.g+"] | blue pin ["+b.b+"] | show ["+(b.c||"red")+"]";
+ if(k==="seg")return pad+"🔢 Number display | show the number ["+(b.n||0)+"] | letters A to G start at pin ["+(b.pin||"D2")+"]";
+ if(k==="mput")return pad+"📦 Memory box ["+(b.name||"box1")+"] put "+((b.vk||"num")==="num"?"[a number] ["+(b.v===undefined?0:b.v)+"]":"["+(b.vk==="y"?"Yes":"No")+"]");if(k==="madd")return pad+"📦 Memory box ["+(b.name||"box1")+"] add ["+(b.n===undefined?1:b.n)+"]";
+ if(k==="rep")return pad+"🔁 Repeat ["+(b.n===undefined?3:b.n)+"] times\n"+rqBTxt(b.a,d+1);
+ const cm=c.pin==="mem",t=c.t||"high";return pad+"IF "+(cm?"[📦 Memory box] ["+(c.name||"box1")+"] ["+(MO[c.op||"eq"]||"is equal to")+"]"+(["yes","no"].includes(c.op)?"":" ["+(c.n===undefined?0:c.n)+"]"):"["+c.pin+"] ["+(CN[t]||t)+"]"+((t==="above"||t==="below")?" ["+(c.n===undefined?50:c.n)+"]":""))+" THEN\n"+rqBTxt(b.a,d+1)+((b.b&&b.b.length)?"\n"+pad+"ELSE\n"+rqBTxt(b.b,d+1):"")}).filter(Boolean).join("\n")}
+function rqCode(p){let o=null;((p&&p.parts)||[]).forEach(q=>{if(q.t==="mcu"&&q.prog&&!o)o=q});if(!o)return"";const a=rqBTxt(o.prog.setup,1),b=rqBTxt(o.prog.loop,1);return (a?"Run once:\n"+a+"\n\n":"")+"Repeat forever:\n"+(b||"  (empty)")}
 async function rqSnaps(p){const L=state.projects,out=[],add=async(i,k,l)=>{if(i<0)return;const u=await rqSnapIdx(i);if(u){const q=L[i],o={k,l,u};if(k==="m"||k==="e")o.n=rqCnt(q);const cd=k==="x"?rqCode(L.find(z=>z.uid===p.eu)):(k==="e"?rqCode(q):"");if(cd)o.code=cd;out.push(o)}},ix=L.indexOf(p);
  if(p.type==="x"){await add(L.findIndex(q=>q.uid===p.mu),"m","⚙️ Mechanical");await add(L.findIndex(q=>q.uid===p.eu),"e","⚡ Electronics");await add(ix,"x","🤖 Mechatronics")}
  else await add(ix,p.type,p.type==="m"?"⚙️ Mechanical":"⚡ Electronics");return out}
 function rqHave(P){const L=state.projects,r={};try{if(P.type==="x"){[["m",P.mu],["e",P.eu]].forEach(a=>{const q=L.find(z=>z.uid===a[1]);if(q)r[a[0]]=rqCnt(q)})}else r[P.type]=rqCnt(P)}catch(x){}return r}
 function rqProg(P,pics){const H=P?rqHave(P):{};let need=0,got=0,rows="";(pics||[]).forEach(z=>{if(!z.n)return;const hv=H[z.k]||{};Object.keys(z.n).forEach(t=>{const n=z.n[t],h=Math.min(n,hv[t]||0);need+=n;got+=h;if(!P||P.type==="x"||z.k===P.type)rows+=`<div style="display:flex;justify-content:space-between;gap:6px;padding:6px 0;border-bottom:1px solid #334155;font-size:15px"><span>${h>=n?"✅":"⬜"} ${rqNm(t)}</span><b>${h} / ${n}</b></div>`})});return{need,got,pc:need?Math.round(100*got/need):0,rows}}
-function rqCodeHtml(txt){const X=c=>String(c).replace(/[<&>]/g,k=>k==="<"?"&lt;":k==="&"?"&amp;":"&gt;"),col=l=>/^Turn pin/.test(l)?"#2563eb":/^Wait/.test(l)?"#b45309":/^(If|Otherwise)/.test(l)?"#ea580c":/^Repeat/.test(l)?"#16a34a":/^(Servo|Motor)/.test(l)?"#0d9488":/^(Colour|Show|Write)/.test(l)?"#db2777":/^Memory/.test(l)?"#7c3aed":"#475569";
- return String(txt||"").split("\n").map(r=>{if(!r.trim())return"";const sp=r.match(/^ */)[0].length,l=r.trim();if(sp===0&&/:$/.test(l))return `<div style="margin:14px 0 4px;font-size:16px;font-weight:800;color:#bef264">${X(l)}</div>`;const d=Math.max(0,sp/2-1);return `<div style="margin:4px 0 4px ${d*20}px;padding:9px 11px;border-radius:9px;background:${col(l)};color:#fff;font-size:15px;font-weight:700;line-height:1.35">${X(l)}</div>`}).join("")}
+function rqCodeHtml(txt){const X=c=>String(c).replace(/[<&>]/g,k=>k==="<"?"&lt;":k==="&"?"&amp;":"&gt;"),DR={fwd:"Forward",back:"Backward",stop:"Stop"},cap=s=>s.charAt(0).toUpperCase()+s.slice(1),
+ box=v=>`<span style="display:inline-block;background:#fff;color:#000;border-radius:7px;padding:1px 8px;margin:0 2px;font-weight:700">${X(v)}</span>`,
+ fmt=s=>s.split(/(\[[^\]]*\])/).map(p=>/^\[.*\]$/.test(p)?box(p.slice(1,-1)):X(p)).join(""),
+ CN={high:"is HIGH (60 or more)",low:"is LOW (30 or less)",above:"is above",below:"is below",pressed:"was just pressed",press:"was just pressed",release:"was just let go"},
+ norm=l=>{let m;if(l.indexOf("[")>=0)return l;l=l.replace(/:$/,"");
+  if(/^(again and again|repeat forever)$/i.test(l))return"Repeat forever";if(/^(once, at the start|run once|do once)$/i.test(l))return"Run once";if(/^(otherwise|else)$/i.test(l))return"ELSE";
+  if(m=l.match(/^if (\S+) is (high|low|above|below|pressed|press|release)(?: (\d+))?$/i)){const t=m[2].toLowerCase();return"IF ["+m[1]+"] ["+CN[t]+"]"+((t==="above"||t==="below")&&m[3]?" ["+m[3]+"]":"")+" THEN"}
+  if(m=l.match(/^turn pin (\S+) (on|off)$/i))return"Turn pin ["+m[1]+"] ["+m[2].toUpperCase()+"]";
+  if(m=l.match(/^turn pin (\S+) dim to (\d+)\s*%?$/i))return"Turn pin ["+m[1]+"] [DIM to] ["+m[2]+"] %";
+  if(m=l.match(/^wait ([\d.]+) seconds?$/i))return"Wait ["+m[1]+"] seconds";
+  if(m=l.match(/^servo on pin (\S+) turn to (\d+)(?: degrees)?$/i))return"🦾 Servo | on pin ["+m[1]+"] | turn to ["+m[2]+"] °";
+  if(m=l.match(/^motor driver pins (\S+) and (\S+): go (\w+)$/i))return"🔧 Motor driver | IN1 pin ["+m[1]+"] | IN2 pin ["+m[2]+"] | go ["+(DR[m[3]]||cap(m[3]))+"]";
+  if(m=l.match(/^motor driver in1 (\S+) in2 (\S+) go (\w+)(?: at (\d+)\s*%?)?$/i))return"🔧 Motor driver | IN1 pin ["+m[1]+"] | IN2 pin ["+m[2]+"] | go ["+cap(m[3].toLowerCase())+"]"+(m[4]?" | at ["+m[4]+"] % speed":"");
+  if(m=l.match(/^repeat (\d+) times$/i))return"🔁 Repeat ["+m[1]+"] times";
+  return l.replace(/\b([DA]\d)\b/g,"[$1]").replace(/\b(ON|OFF|Forward|Backward|Stop)\b/g,"[$1]")},
+ col=l=>/^Turn pin/.test(l)?"#2563eb":/^Wait/.test(l)?"#d97706":/^(IF|ELSE)/.test(l)?"#16a34a":/^🔁/.test(l)?"#d97706":/^🦾|^🎛️/.test(l)?"#7c3aed":/^🔧/.test(l)?"#b45309":/^🌈/.test(l)?"#db2777":/^🔢/.test(l)?"#0369a1":/^🖥️/.test(l)?"#0f766e":/^📦/.test(l)?"#0e7490":"#475569",
+ rows=String(txt||"").split("\n").filter(r=>r.trim()).map(r=>({sp:r.match(/^ */)[0].length,t:norm(r.trim())})),hd=rows.some(r=>r.sp===0&&/^(Repeat forever|Run once)$/.test(r.t));
+ return rows.map(r=>{if(r.sp===0&&/^(Repeat forever|Run once)$/.test(r.t))return `<div style="margin:14px 0 4px;font-size:17px;font-weight:800;color:#bef264">${X(r.t)}</div>`;
+  const d=Math.max(0,r.sp/2-(hd?1:0)),p=r.t.split(" | ");return `<div style="margin:4px 0 4px ${d*20}px;padding:9px 11px;border-radius:12px;background:${col(r.t)};color:#fff;font-size:15px;font-weight:700;line-height:1.9">${p.map((x,j)=>`<div${j?' style="padding-left:2px"':""}>${fmt(x)}</div>`).join("")}</div>`}).join("")}
+window.rqBlkHtml=rqCodeHtml;window.rqCode=rqCode;
 function rqWsBar(P,pics){const r=rqProg(P,pics);let b=$("rqwp");if(!r.need){if(b)b.remove();return}const host=$("lbtray")||$("swrap")||$("sv");if(!host||!host.parentNode){return}
  if(!b||b.nextSibling!==host&&b.parentNode!==host.parentNode){if(b)b.remove();b=document.createElement("div");b.id="rqwp";b.style.cssText="margin:4px 0;padding:5px 10px 6px;background:#0f172a;border-radius:10px;cursor:pointer;color:#fff;font:700 12px system-ui,sans-serif";b.onclick=rqWsOpen;host.parentNode.insertBefore(b,host)}
  b.innerHTML=`<div style="display:flex;justify-content:space-between"><span>Parts ready · tap to see</span><span>${r.pc}%</span></div><div style="height:6px;border-radius:6px;background:#334155;overflow:hidden;margin-top:3px"><div style="height:100%;width:${r.pc}%;background:#84cc16"></div></div>`;window.__rqWsP={P,pics}}

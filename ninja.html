@@ -243,15 +243,16 @@ function size(){dpr=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*dp
  R=Math.min(W,H*.7)*S.partSize;U=Math.min(W,520)/390;y0=195*U;}
 const shieldBad=()=>Math.abs(shieldAng-64)>10;
 const plateGoal=()=>shieldAng<0?0:Math.max(0,Math.min(1.5,shieldAng/64));
-function startRound(){lifeLeft=2;missed=0;ANN={};greats=0;hunt=0;block=0;score=0;lives=S.lives;wave=1;parts=[];halves=[];pops=[];trail=[];pending=[];time=0;dark=0;darkA=0;flash=0;slowT=0;shieldShow=0;plateT=0;
+function startRound(){lifeLeft=2;heartPlan=planHearts();spawnWave=0;waveSp=0;missed=0;ANN={};greats=0;hunt=0;block=0;score=0;lives=S.lives;wave=1;parts=[];halves=[];pops=[];trail=[];pending=[];time=0;dark=0;darkA=0;flash=0;slowT=0;shieldShow=0;plateT=0;
  stats={sliced:0,auto:0,hot:0,cold:0,bombs:0};cut={st:'idle',x:0,y:0,list:[],ang:0};
  PU.forEach(p=>{p.state='fill';p.charge=0;p.burn=0;p.burnt=false;});chosen.forEach(id=>{PUm[id].px=unitTarget(id);});ov.style.display='none';state='play';beginWave();}
 function beginWave(){waveT=0;launchT=.8;darkAt=(wave>=S.darkFromWave&&Math.random()<S.darkChance)?rand(2,S.waveSeconds-S.darkSeconds-1):-1;say('Wave '+wave,1.8);}
 function queueBatch(){const i=wave-1,n=Math.floor(rand(S.batchMin[i],S.batchMax[i]+1));
  for(let k=0;k<n;k++)pending.push({t:time+k*.18});}
-let lifeLeft=2;
+let lifeLeft=2,heartPlan=[],spawnWave=0,waveSp=0,heartAt=0;
+function planHearts(){const r=Math.random(),n=r<.35?0:r<.75?1:r<.95?2:3,W=[4,5,6,7,8,9,10],out=[];for(let k=0;k<n;k++){let t=Math.random()*28,w=4;for(let q=0;q<7;q++){t-=q+1;if(t<=0){w=W[q];break}}out.push(w)}return out}
 function spawn(){const i=wave-1;let id='bomb',temp=null;
- if(wave>=4&&lifeLeft>0&&Math.random()<(lives<S.lives?.07:.03)){lifeLeft--;const sm=S.speedMul[i],g=H*S.gravity*sm*sm,vy=-Math.sqrt(2*g*rand(.55,.85)*H),t=2*-vy/g,x=rand(.1*W,.9*W);parts.push({id:'heart',temp:null,r:R*1.05,x,y:H+R,vx:(rand(.12*W,.88*W)-x)/t,vy,g,rot:0,vr:rand(-2,2)});return;}
+ if(spawnWave!==wave){spawnWave=wave;waveSp=0;heartAt=2+Math.floor(Math.random()*7)}waveSp++;const hi=heartPlan.indexOf(wave);if(hi>=0&&waveSp>=heartAt){heartPlan.splice(hi,1);heartAt=waveSp+2+Math.floor(Math.random()*5);const sm=S.speedMul[i],g=H*S.gravity*sm*sm,vy=-Math.sqrt(2*g*rand(.55,.85)*H),t=2*-vy/g,x=rand(.1*W,.9*W);parts.push({id:'heart',temp:null,r:R*1.05,x,y:H+R,vx:(rand(.12*W,.88*W)-x)/t,vy,g,rot:0,vr:rand(-2,2)});return;}
  if(Math.random()>=S.bombChance[i]){const list=PARTS.filter(p=>p.from<=wave);id=list[Math.floor(Math.random()*list.length)].id;
   if(wave>=S.hotColdFromWave&&NORMAL.includes(id)&&Math.random()<(wave<4?S.hotColdStart:Math.min(S.hotColdMax,S.hotColdWave4+S.hotColdStep*(wave-4))))temp=Math.random()<.5?'hot':'cold';}
  const def=PARTS.find(p=>p.id===id)||{},sm=S.speedMul[i]*(def.fast||1),g=H*S.gravity*sm*sm,vy=-Math.sqrt(2*g*rand(.55,.85)*H),t=2*-vy/g,x=rand(.1*W,.9*W);
