@@ -250,7 +250,7 @@ function beginWave(){waveT=0;launchT=.8;darkAt=(wave>=S.darkFromWave&&Math.rando
 function queueBatch(){const i=wave-1,n=Math.floor(rand(S.batchMin[i],S.batchMax[i]+1));
  for(let k=0;k<n;k++)pending.push({t:time+k*.18});}
 let lifeLeft=2,heartPlan=[],spawnWave=0,waveSp=0,heartAt=0;
-function planHearts(){const r=Math.random(),n=r<.35?0:r<.75?1:r<.95?2:3,W=[4,5,6,7,8,9,10],out=[];for(let k=0;k<n;k++){let t=Math.random()*28,w=4;for(let q=0;q<7;q++){t-=q+1;if(t<=0){w=W[q];break}}out.push(w)}return out}
+function planHearts(){const r=Math.random(),n=r<.35?1:r<.75?2:r<.95?3:4,W=[4,5,6,7,8,9,10],out=[];for(let k=0;k<n;k++){let t=Math.random()*28,w=4;for(let q=0;q<7;q++){t-=q+1;if(t<=0){w=W[q];break}}out.push(w)}return out}
 function spawn(){const i=wave-1;let id='bomb',temp=null;
  if(spawnWave!==wave){spawnWave=wave;waveSp=0;heartAt=2+Math.floor(Math.random()*7)}waveSp++;const hi=heartPlan.indexOf(wave);if(hi>=0&&waveSp>=heartAt){heartPlan.splice(hi,1);heartAt=waveSp+2+Math.floor(Math.random()*5);const sm=S.speedMul[i],g=H*S.gravity*sm*sm,vy=-Math.sqrt(2*g*rand(.55,.85)*H),t=2*-vy/g,x=rand(.1*W,.9*W);parts.push({id:'heart',temp:null,r:R*1.05,x,y:H+R,vx:(rand(.12*W,.88*W)-x)/t,vy,g,rot:0,vr:rand(-2,2)});return;}
  if(Math.random()>=S.bombChance[i]){const list=PARTS.filter(p=>p.from<=wave);id=list[Math.floor(Math.random()*list.length)].id;
