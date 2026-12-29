@@ -2947,7 +2947,7 @@ const esc2=x=>x.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"),
 const body=esc2(t).replace(/\n/g,"<br>"),hasEmoji=/^[\u2600-\u27BF\u{1F300}-\u{1FAFF}]/u.test(ti);
 o.innerHTML='<div style="max-width:420px;max-height:90vh;overflow:auto;background:#12284a;color:#fff;border:2px solid #ef4444;border-radius:16px;padding:18px;text-align:center">'+(ti?'<h3 style="margin:0 0 8px">'+esc2(ti)+'</h3>':"")+(body?'<p style="margin:0 0 14px;line-height:1.4;text-align:'+(ti?"left":"center")+';font-size:17px">'+body+'</p>':"")+'<button class="primary" onclick="document.getElementById(\'rqalert\').remove()">OK</button></div>';document.body.appendChild(o)}catch(e){}};
 </script>
-<script>/* z117: special shapes + special mechanisms (crank, piston, slider, cam) */
+<script>/* z116: special shapes + special mechanisms (crank, piston, slider, cam) */
 (function(){
 const UV4=[[0,-1],[1,0],[0,2-1],[-1,0]];UV4[2]=[0,1];
 const RAD=Math.PI/180;
@@ -3133,7 +3133,7 @@ function mountedP(o,H){if(o.t==="spring"||o.t==="shock"){const u=UV4[(o.rot||0)%
 function attIds(o,P,bottom){const u=UV4[(o.rot||0)%4],pv=[-u[1],u[0]],keys=new Set(),D=spD(o),n7=bottom?0:D.L/12;[-D.ho,D.ho].forEach(k=>keys.add((o.i+u[0]*n7+pv[0]*k)+","+(o.j+u[1]*n7+pv[1]*k)));const fr=P.filter(f=>f.t==="frame"&&holesOf(f).some(h=>keys.has(hk(h)))),hs=new Set();fr.forEach(f=>holesOf(f).forEach(h=>hs.add(hk(h))));const ids=fr.map(f=>f.id);P.forEach(p=>{if(p.t==="frame"||p===o||p.t==="spring"||p.t==="shock"||p.t==="obj"||p.t==="bump"||p.t==="belt")return;if(hs.has(p.i+","+p.j))ids.push(p.id)});return ids}
 function plateSets(o,P){if(o.nj)return{top:new Set(),bot:new Set()};const top=new Set(attIds(o,P)),bot=new Set(attIds(o,P,1)),ext=set=>{[...set].forEach(id=>{try{mGroupAll(id).forEach(q=>{if(q.t!=="spring"&&q.t!=="shock"&&q.t!=="obj"&&q.t!=="bump")set.add(q.id)})}catch(e){}})};ext(top);ext(bot);bot.forEach(id=>top.delete(id));(o.ex||[]).forEach(id=>{top.delete(id);bot.delete(id)});return{top,bot}}
 function rideFn(P,H,run){if(!run)return()=>true;let M=null;try{M=carMovingSet(P).M}catch(e){}if(!M)return()=>true;const K=new Set();P.forEach(f=>{if(f.t==="frame"&&M.has(f.id))holesOf(f).forEach(h=>K.add(hk(h)))});return o=>{if(M.has(o.id))return true;if(o.t==="spring"||o.t==="shock"){const u=UV4[(o.rot||0)%4],pv=[-u[1],u[0]],D=spD(o),n7=D.L/12;return [0,n7].some(d=>[-D.ho,D.ho].some(k=>K.has((o.i+u[0]*d+pv[0]*k)+","+(o.j+u[1]*d+pv[1]*k))))}return K.has(o.i+","+o.j)}}
-function springShifts(P,RD){const SH={};P.forEach(o=>{if(o.t!=="spring"&&o.t!=="shock")return;const C=springC(o,RD?RD(o):true);if(Math.abs(C)<.05)return;const u=UV4[(o.rot||0)%4],ps=plateSets(o,P);ps.top.forEach(id=>{const a=SH[id]||(SH[id]=[0,0]);a[0]+=-u[0]*C;a[1]+=-u[1]*C})});return SH}
+function springShifts(P,RD){const SH={};P.forEach(o=>{if(o.t!=="spring"&&o.t!=="shock")return;const C=springC(o,RD?RD(o):true);if(Math.abs(C)<.05)return;const u=UV4[(o.rot||0)%4],ps=plateSets(o,P);ps.top.forEach(id=>{const a=SH[id]||(SH[id]=[0,0]);a[0]+=-u[0]*C;a[1]+=-u[1]*C});if(!ps.top.size&&ps.bot.size){let M=null;try{M=carMovingSet(P).M}catch(e){}if(!(M&&[...ps.bot].some(id=>M.has(id)))){ps.bot.forEach(id=>{const a=SH[id]||(SH[id]=[0,0]);a[0]+=u[0]*C;a[1]+=u[1]*C});const a=SH[o.id]||(SH[o.id]=[0,0]);a[0]+=u[0]*C;a[1]+=u[1]*C}}});return SH}
 function spBind(sv){if(sv._rqspb)return;sv._rqspb=1;
  sv.addEventListener("pointerdown",e=>{if(!sim.run||!sim.p||sim.p.type!=="m")return;const t=e.target.closest&&e.target.closest("[data-sp]");if(!t)return;const id=t.getAttribute("data-sp"),o=sim.p.parts.find(q=>q.id===id);if(!o)return;const st=RQ.sp[id]||(RQ.sp[id]={c:0,v:0}),q=svPt(e);st.drag={px:q.x,py:q.y,c0:st.c,pid:e.pointerId,u:UV4[(o.rot||0)%4]};st.v=0;try{sv.setPointerCapture(e.pointerId)}catch(x){}e.stopPropagation();e.preventDefault()},true);
  sv.addEventListener("pointermove",e=>{for(const id in RQ.sp){const st=RQ.sp[id];if(st.drag&&st.drag.pid===e.pointerId){const q=svPt(e),d=-((q.x-st.drag.px)*st.drag.u[0]+(q.y-st.drag.py)*st.drag.u[1]);st.c=clampn(st.drag.c0+d,0,40)}}},true);
@@ -3189,6 +3189,18 @@ Object.assign(TIPS,{
  m_spring:[["happy","A spring squashes and then jumps back. It makes the ride soft.","part"],["point","Put its two plates on frame holes. Tap Rotate to turn it."],["think","Press Run. Drag the top plate down and let go. It bounces!"]],
  m_shock:[["happy","A shock absorber is a spring with an oil tube. The oil stops the bouncing quickly.","part"],["point","Put its two plates on frame holes. Tap Rotate to turn it."],["think","Press Run. Drag the top plate down and let go. It settles fast. Cars use them on wheels."]]
 });
+
+
+/* z123: automatic snapping for the new parts (old parts keep their own snapping) */
+function rqSnapNew(o){const P=sim.p.parts,H=holeSet(P);if(!H.size)return;
+ if(o.t==="spring"||o.t==="shock"){const u=UV4[(o.rot||0)%4],pv=[-u[1],u[0]],D=spD(o),n7=D.L/12;let best=null;
+  for(let di=-2;di<=2;di++)for(let dj=-2;dj<=2;dj++){const ci=o.i+di,cj=o.j+dj;let sc=0;[0,n7].forEach(d=>{if([-D.ho,D.ho].every(k=>H.has((ci+u[0]*d+pv[0]*k)+","+(cj+u[1]*d+pv[1]*k))))sc++});if(!sc)continue;const dd=Math.hypot(di,dj)-sc*.3;if(!best||dd<best.dd)best={dd,ci,cj}}
+  if(best){o.i=best.ci;o.j=best.cj}return}
+ let best=null;
+ if(o.t==="crank"||o.t==="cam"||o.t==="yoke"){P.filter(g=>g.id!==o.id&&["gear","dgear","wgear","motor","wheel","pulley"].includes(g.t)).forEach(g=>{const d=Math.hypot(g.i-o.i,g.j-o.j);if(d<=1.2&&(!best||d<best.d))best={d,ci:g.i,cj:g.j}})}
+ if(!best)H.forEach(k=>{const[ci,cj]=k.split(",").map(Number),d=Math.hypot(ci-o.i,cj-o.j);if(d<=1.7&&(!best||d<best.d))best={d,ci,cj}});
+ if(best){o.i=best.ci;o.j=best.cj}}
+{const _as=autoSnap;autoSnap=function(o){if(o&&["crank","cam","yoke","piston","spring","shock"].includes(o.t)){try{rqSnapNew(o)}catch(e){}return}return _as.apply(this,arguments)}}
 
 })();
 </script>
